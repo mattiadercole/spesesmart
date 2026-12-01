@@ -57,7 +57,6 @@ window.state = {
   isPro: true, // Demo mode defaults to Pro so user can explore everything; toggleable in Pro modal
   deductGoalsFromSafe: true,
   receiptScansThisMonth: 0,
-  geminiApiKey: localStorage.getItem('spesesmart_gemini_key') || '',
   parsedImportItems: [],
   quickAdds: JSON.parse(JSON.stringify(defaultQuickAdds)),
   categories: JSON.parse(JSON.stringify(defaultCategories)),
@@ -121,9 +120,6 @@ window.initSpeseSmartApp = function() {
 
   const deductCheckbox = document.getElementById('deductGoalsToggle');
   if (deductCheckbox) deductCheckbox.checked = state.deductGoalsFromSafe;
-
-  const geminiInput = document.getElementById('geminiApiKeyInput');
-  if (geminiInput) geminiInput.value = state.geminiApiKey;
 
   const appleUrlBox = document.getElementById('applePayUrlPreview');
   if (appleUrlBox) {
@@ -352,13 +348,6 @@ window.testApplePayDeepLink = function() {
   renderAll();
   closeSettingsModal();
   showToast(' Simulazione Apple Pay: -4,80 € registrati automaticamente!');
-};
-
-window.saveGeminiApiKey = function() {
-  const key = document.getElementById('geminiApiKeyInput').value.trim();
-  state.geminiApiKey = key;
-  localStorage.setItem('spesesmart_gemini_key', key);
-  showToast(key ? '🧠 Chiave Gemini AI salvata!' : 'Chiave rimossa (uso motore AI locale)');
 };
 
 // ==========================================================
@@ -626,14 +615,20 @@ window.handleReceiptUpload = function(event) {
   const overlay = document.getElementById('receiptScanOverlay');
   overlay.classList.remove('hidden');
 
-  // Smart filename hint or realistic extraction
-  setTimeout(() => {
-    overlay.classList.add('hidden');
-    const nameHint = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ');
-    const guessCat = window.AIPlanner ? window.AIPlanner.autoCategorizeText(nameHint, state.categories) : 'Cibo & Spesa';
-    const guessAmt = (Math.random() * 45 + 8).toFixed(2);
-    fillReceiptPreview(nameHint.length > 3 ? `Scontrino ${nameHint}` : 'Scontrino Scansionato', parseFloat(guessAmt), guessCat);
-  }, 1300);
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    try {
+      const dataUrl = e.target.result || '';
+      const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
+      const result = await window.AIPlanner.scanReceiptImage(base64, file.type || 'image/jpeg', file.name, state.categories);
+      overlay.classList.add('hidden');
+      fillReceiptPreview(result.merchant, result.amount, result.category, result.date);
+    } catch (err) {
+      overlay.classList.add('hidden');
+      showToast('Errore lettura scontrino, riprova');
+    }
+  };
+  reader.readAsDataURL(file);
 };
 
 window.simulateReceiptScan = function(merchant, amount, category) {
@@ -641,13 +636,13 @@ window.simulateReceiptScan = function(merchant, amount, category) {
   overlay.classList.remove('hidden');
   setTimeout(() => {
     overlay.classList.add('hidden');
-    fillReceiptPreview(merchant, amount, category);
-  }, 900);
+    fillReceiptPreview(merchant, amount, category, todayISO());
+  }, 850);
 };
 
-function fillReceiptPreview(merchant, amount, category) {
-  document.getElementById('receiptExtAmount').value = amount.toFixed(2);
-  document.getElementById('receiptExtDate').value = todayISO();
+function fillReceiptPreview(merchant, amount, category, dateStr = null) {
+  document.getElementById('receiptExtAmount').value = (parseFloat(amount) || 0).toFixed(2);
+  document.getElementById('receiptExtDate').value = dateStr || todayISO();
   document.getElementById('receiptExtNote').value = merchant;
   populateReceiptCategorySelect(category);
   document.getElementById('receiptResultBox').classList.remove('hidden');
@@ -1078,7 +1073,7 @@ window.submitAiChat = async function() {
   out.innerHTML = '<span class="text-violet-300 animate-pulse">✨ L\'AI Coach sta analizzando il tuo budget...</span>';
   input.value = '';
 
-  const res = await window.AIPlanner.answerFinancialQuestion(q, state, state.geminiApiKey);
+  const res = await window.AIPlanner.answerFinancialQuestion(q, state);
   out.innerHTML = `
     <p class="text-slate-100 leading-relaxed">${res.text}</p>
     <span class="block text-[9px] text-slate-500 mt-1.5 font-semibold">Fonte: ${res.source}</span>

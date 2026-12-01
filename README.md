@@ -73,3 +73,21 @@ Per permettere all'app di creare e aggiornare il foglio Google Sheet nel Drive d
 4. Tocca **"Aggiungi"** in alto a destra.
 
 L'icona di SpeseSmart apparirà sulla schermata principale dell'iPhone e si aprirà a schermo intero come una vera app nativa!
+
+---
+
+## 🧠 5. Attivare l'AI Cloud & Scansione Scontrini Reale (Zero-Config per gli utenti)
+
+Gli utenti finali **non devono mai inserire alcuna chiave API**. L'app usa il proxy serverless sicuro in `api/ai-coach.js` (stateless, 100% privacy-first, con rate-limiting integrato).
+
+Per attivarlo gratuitamente in 1 minuto su **Vercel**:
+1. Vai su [vercel.com/new](https://vercel.com/new) e importa il repository GitHub `mattiadercole/spesesmart`.
+2. Nella sezione **Environment Variables**, aggiungi:
+   - **Name:** `GEMINI_API_KEY`
+   - **Value:** la tua chiave API ottenuta da [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
+3. Clicca su **Deploy**.
+
+Da quel momento:
+- L'**AI Budget Coach** e la **Scansione Scontrini OCR (Gemini Vision)** funzioneranno automaticamente per tutti i tuoi utenti senza alcuna configurazione.
+- Se l'app viene aperta offline o su un hosting statico (es. GitHub Pages), passa automaticamente al motore AI locale integrato.
+

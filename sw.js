@@ -1,4 +1,4 @@
-const CACHE_NAME = 'spesesmart-cache-v2';
+const CACHE_NAME = 'spesesmart-cache-v3';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -35,8 +35,12 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Let Google API requests go to network
-  if (event.request.url.includes('googleapis.com') || event.request.url.includes('google.com')) {
+  // Let Google API & AI Proxy requests always go to network
+  if (
+    event.request.url.includes('googleapis.com') ||
+    event.request.url.includes('google.com') ||
+    event.request.url.includes('/api/')
+  ) {
     return;
   }
   event.respondWith(

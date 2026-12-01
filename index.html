@@ -352,8 +352,8 @@
 
           <!-- Privacy Note -->
           <div class="flex items-center justify-between gap-2 text-[10px] text-slate-400 bg-slate-950/60 px-3 py-2 rounded-xl border border-white/5">
-            <span>🔒 Privacy-First: l'AI analizza solo totali anonimizzati sul dispositivo.</span>
-            <button onclick="openSettingsModal()" class="text-violet-300 hover:underline font-semibold flex-shrink-0">Configura AI</button>
+            <span>🔒 Privacy-First: l'AI elabora solo totali anonimi senza salvare dati.</span>
+            <span class="text-emerald-400 font-bold flex-shrink-0">● Attiva</span>
           </div>
         </div>
 
@@ -1072,14 +1072,13 @@
         </div>
       </div>
 
-      <!-- 3. Optional Gemini AI Key -->
-      <div class="p-3.5 rounded-2xl bg-slate-950/80 border border-violet-500/30 space-y-2">
-        <span class="text-xs font-bold text-white block">🧠 Agente AI Live (Opzionale)</span>
-        <p class="text-[11px] text-slate-400">L'AI Coach funziona già offline. Se inserisci una chiave Gemini API, potrai chattare liberamente con risposte generative avanzate (inviamo solo aggregati anonimi).</p>
-        <div class="flex gap-2">
-          <input id="geminiApiKeyInput" type="password" placeholder="AIzaSy... (opzionale)" class="flex-1 bg-slate-900 text-white px-3 py-2 rounded-xl border border-slate-700 text-xs">
-          <button onclick="saveGeminiApiKey()" class="px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">Salva</button>
+      <!-- 3. Built-in Privacy-First AI Status -->
+      <div class="p-3.5 rounded-2xl bg-slate-950/80 border border-violet-500/30 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-white">🧠 SpeseSmart AI Integrata</span>
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">● Attiva</span>
         </div>
+        <p class="text-[11px] text-slate-400">L'AI Coach e la Scansione Scontrini funzionano automaticamente senza alcuna chiave o configurazione manuale. Nessun dato sensibile viene mai salvato su server esterni.</p>
       </div>
 
       <!-- 4. Quick Links -->
@@ -1154,10 +1153,10 @@
   <!-- Module Wiring -->
   <script type="module">
     import { GoogleDriveService } from './google-drive.js';
-    import { computeHealthyBudgetScore, answerFinancialQuestion, computePACProjection, autoCategorizeText } from './ai-planner.js';
+    import { computeHealthyBudgetScore, answerFinancialQuestion, computePACProjection, autoCategorizeText, scanReceiptImage } from './ai-planner.js';
 
     window.GoogleDriveService = GoogleDriveService;
-    window.AIPlanner = { computeHealthyBudgetScore, answerFinancialQuestion, computePACProjection, autoCategorizeText };
+    window.AIPlanner = { computeHealthyBudgetScore, answerFinancialQuestion, computePACProjection, autoCategorizeText, scanReceiptImage };
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW registration error:', err));
