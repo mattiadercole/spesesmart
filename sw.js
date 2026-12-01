@@ -1,8 +1,9 @@
-const CACHE_NAME = 'spesesmart-cache-v1';
+const CACHE_NAME = 'spesesmart-cache-v2';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './app.js',
+  './ai-planner.js',
   './google-drive.js',
   './manifest.json',
   './icons/apple-touch-icon.png',
