@@ -2592,7 +2592,134 @@ function renderRecurringList() {
   }).join('');
 }
 
+// ==========================================================
+// ACCOUNT (APPLE / GOOGLE SIGN-IN), RENDER URL & STOREKIT IAP
+// ==========================================================
+function updateAccountUI() {
+  const session = window.NativeBridge?.getSession ? window.NativeBridge.getSession() : null;
+  const headerLabel = document.getElementById('headerAccountLabel');
+  const loggedOut = document.getElementById('accountLoggedOutView');
+  const loggedIn = document.getElementById('accountLoggedInView');
+
+  if (session?.user) {
+    if (headerLabel) headerLabel.innerText = session.user.name?.split(' ')[0] || 'Account';
+    loggedOut?.classList.add('hidden');
+    loggedIn?.classList.remove('hidden');
+    const nameEl = document.getElementById('accountUserName');
+    const emailEl = document.getElementById('accountUserEmail');
+    const provEl = document.getElementById('accountProviderBadge');
+    if (nameEl) nameEl.innerText = session.user.name || 'Utente SpeseSmart';
+    if (emailEl) emailEl.innerText = session.user.email || 'Account verificato';
+    if (provEl) provEl.innerText = session.user.provider === 'google' ? 'Google' : 'Apple';
+  } else {
+    if (headerLabel) headerLabel.innerText = 'Accedi';
+    loggedOut?.classList.remove('hidden');
+    loggedIn?.classList.add('hidden');
+  }
+}
+
+window.openAccountModal = function() {
+  updateAccountUI();
+  openOverlay('accountModal');
+};
+window.closeAccountModal = function() { closeOverlay('accountModal'); };
+
+window.handleAppleSignIn = async function() {
+  if (!window.NativeBridge) return;
+  try {
+    const res = await window.NativeBridge.signInWithApple();
+    if (res?.user?.isPro) { state.isPro = true; persistState(); }
+    updateAccountUI();
+    updatePlanBadgeUI();
+    renderAll();
+    closeAccountModal();
+    showToast(`Accesso effettuato con Apple (${res.user?.name || 'Benvenuto'})`);
+  } catch (err) {
+    showToast(err.message || 'Errore Sign in with Apple');
+  }
+};
+
+window.handleGoogleSignIn = async function() {
+  if (!window.NativeBridge) return;
+  try {
+    const res = await window.NativeBridge.signInWithGoogle();
+    if (res?.user?.isPro) { state.isPro = true; persistState(); }
+    updateAccountUI();
+    updatePlanBadgeUI();
+    renderAll();
+    closeAccountModal();
+    showToast(`Accesso effettuato con Google (${res.user?.name || 'Benvenuto'})`);
+  } catch (err) {
+    showToast(err.message || 'Errore Google Sign-In');
+  }
+};
+
+window.handleSignOut = async function() {
+  if (!window.NativeBridge) return;
+  await window.NativeBridge.signOut();
+  updateAccountUI();
+  closeAccountModal();
+  showToast('Disconnessione effettuata');
+};
+
+window.handleDeleteAccount = async function() {
+  if (!confirm('Vuoi eliminare definitivamente il tuo account e tutti i dati di sessione dal server? Questa azione non è reversibile.')) return;
+  try {
+    await window.NativeBridge.deleteAccount();
+    updateAccountUI();
+    closeAccountModal();
+    showToast('Account eliminato definitivamente');
+  } catch (err) {
+    showToast(err.message || 'Errore durante l\'eliminazione account');
+  }
+};
+
+window.saveRenderApiUrl = function() {
+  const val = document.getElementById('renderApiUrlInput')?.value || '';
+  if (window.NativeBridge) {
+    window.NativeBridge.setApiBaseUrl(val);
+    showToast(val.trim() ? 'URL Server Render salvato' : 'URL Server Render rimosso');
+  }
+};
+
+window.purchaseProPlan = async function(planKey) {
+  if (!window.NativeBridge) return;
+  try {
+    const unlocked = await window.NativeBridge.purchasePlan(planKey);
+    if (unlocked) {
+      state.isPro = true;
+      persistState();
+      updatePlanBadgeUI();
+      renderAll();
+      closePremiumModal();
+      showToast('SpeseSmart PRO attivato con successo!');
+    }
+  } catch (err) {
+    showToast(err.message || 'Acquisto non completato');
+  }
+};
+
+window.restoreProPurchases = async function() {
+  if (!window.NativeBridge) return;
+  try {
+    const unlocked = await window.NativeBridge.restorePurchases();
+    if (unlocked) {
+      state.isPro = true;
+      persistState();
+      updatePlanBadgeUI();
+      renderAll();
+      closePremiumModal();
+      showToast('Acquisti Pro ripristinati!');
+    } else {
+      showToast('Nessun abbonamento attivo trovato su questo Apple ID');
+    }
+  } catch (err) {
+    showToast(err.message || 'Impossibile ripristinare gli acquisti');
+  }
+};
+
 document.addEventListener('DOMContentLoaded', () => {
   const pacInit = document.getElementById('pacInitialInput');
   if (pacInit) pacInit.addEventListener('input', () => { pacInit.dataset.touched = '1'; });
+  updateAccountUI();
 });
