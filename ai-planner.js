@@ -26,6 +26,47 @@ const WANT_CATEGORIES = ['Ristoranti & Bar', 'Svago & Hobby', 'Shopping', 'Altro
 
 export function computeHealthyBudgetScore(state, monthTxs = null, monthMeta = null) {
   const txs = Array.isArray(monthTxs) ? monthTxs : (state.transactions || []);
+
+  if (txs.length === 0) {
+    return {
+      hasData: false,
+      score: 0,
+      grade: 'Nessun dato',
+      color: '#5F6777',
+      badgeClass: 'bg-white/[0.06] text-[#8A92A3] border-white/[0.1]',
+      metrics: {
+        totalIncome: 0,
+        totalExpense: 0,
+        netSavings: 0,
+        savingsRate: 0,
+        needsPct: 0,
+        wantsPct: 0,
+        recurringExpense: 0,
+        recurringRatio: 0,
+        microExpensesCount: 0,
+        microExpensesTotal: 0,
+        avgDailySpend: 0
+      },
+      pillars: [
+        { name: 'Tasso di Risparmio', score: 0, max: 35, detail: 'Nessun dato' },
+        { name: 'Equilibrio 50/30/20', score: 0, max: 25, detail: 'Nessun dato' },
+        { name: 'Ritmo di Spesa', score: 0, max: 20, detail: 'Nessun dato' },
+        { name: 'Controllo Fisse & Micro', score: 0, max: 20, detail: 'Nessun dato' }
+      ],
+      insights: [],
+      wrapped: {
+        topCategory: 'Nessuna',
+        topCategoryAmount: 0,
+        peakDay: '-',
+        peakDayAmount: 0,
+        netSavings: 0,
+        savingsRate: 0,
+        avgDailySpend: 0,
+        txCount: 0
+      }
+    };
+  }
+
   let totalIncome = 0;
   let totalExpense = 0;
   let needsTotal = 0;
@@ -58,49 +99,49 @@ export function computeHealthyBudgetScore(state, monthTxs = null, monthMeta = nu
   });
 
   const netSavings = totalIncome - totalExpense;
-  const savingsRate = totalIncome > 0 ? Math.max(-100, (netSavings / totalIncome) * 100) : 0;
+  const savingsRate = totalIncome > 0 ? Math.max(-100, (netSavings / totalIncome) * 100) : (totalExpense > 0 ? -100 : 0);
 
-  // Pillar 1: Savings Rate (max 35 pts)
+  // Pillar 1: Savings Rate (0-35 pts, smooth continuous curve up to 40%+ savings)
   let savingsScore = 0;
-  if (totalIncome === 0 && totalExpense === 0) savingsScore = 20;
-  else if (savingsRate >= 25) savingsScore = 35;
-  else if (savingsRate >= 20) savingsScore = 31;
-  else if (savingsRate >= 10) savingsScore = 22;
-  else if (savingsRate > 0) savingsScore = 14;
-  else savingsScore = 4;
+  if (savingsRate > 0) {
+    savingsScore = Math.min(35, Math.max(2, Math.round((savingsRate / 40) * 35)));
+  } else {
+    savingsScore = totalExpense > 0 ? 2 : 0;
+  }
 
-  // Pillar 2: 50/30/20 Balance (max 25 pts)
-  const needsPct = totalIncome > 0 ? (needsTotal / totalIncome) * 100 : 0;
-  const wantsPct = totalIncome > 0 ? (wantsTotal / totalIncome) * 100 : 0;
+  // Pillar 2: 50/30/20 Balance (0-25 pts, continuous penalty above ideal targets)
+  const needsPct = totalIncome > 0 ? (needsTotal / totalIncome) * 100 : (totalExpense > 0 ? 100 : 0);
+  const wantsPct = totalIncome > 0 ? (wantsTotal / totalIncome) * 100 : (totalExpense > 0 ? 100 : 0);
   let balanceScore = 25;
-  if (needsPct > 55) balanceScore -= Math.min(12, Math.round((needsPct - 55) * 0.5));
-  if (wantsPct > 30) balanceScore -= Math.min(13, Math.round((wantsPct - 30) * 0.6));
-  balanceScore = Math.max(4, balanceScore);
+  if (needsPct > 45) balanceScore -= Math.min(12, Math.round((needsPct - 45) * 0.45));
+  if (wantsPct > 15) balanceScore -= Math.min(13, Math.round((wantsPct - 15) * 0.5));
+  balanceScore = Math.max(3, Math.round(balanceScore));
 
-  // Pillar 3: Burn Rate vs Day of Month (max 20 pts)
+  // Pillar 3: Burn Rate / Expense Ratio (0-20 pts)
   const today = new Date();
   const refYear = monthMeta ? monthMeta.year : today.getFullYear();
   const refMonth = monthMeta ? monthMeta.month : today.getMonth();
   const daysInMonth = new Date(refYear, refMonth + 1, 0).getDate();
   const isPastMonth = monthMeta ? monthMeta.isPastMonth : false;
   const elapsedDays = isPastMonth ? daysInMonth : Math.max(1, today.getDate());
-  const expectedSpendRatio = elapsedDays / daysInMonth;
-  const actualSpendRatio = totalIncome > 0 ? totalExpense / totalIncome : (totalExpense > 0 ? 1 : 0);
+  const expectedSpendRatio = isPastMonth ? 0.75 : (elapsedDays / daysInMonth);
+  const actualSpendRatio = totalIncome > 0 ? totalExpense / totalIncome : (totalExpense > 0 ? 1.2 : 0);
 
   let burnScore = 20;
-  if (actualSpendRatio > expectedSpendRatio + 0.25) burnScore = 8;
-  else if (actualSpendRatio > expectedSpendRatio + 0.12) burnScore = 14;
-  else if (actualSpendRatio > 0.9) burnScore = 6;
+  if (actualSpendRatio > expectedSpendRatio) {
+    const excessRatio = actualSpendRatio - expectedSpendRatio;
+    burnScore = Math.max(3, Math.round(20 - excessRatio * 30));
+  } else if (actualSpendRatio > 0.5) {
+    burnScore = Math.max(12, Math.round(20 - (actualSpendRatio - 0.5) * 14));
+  }
 
-  // Pillar 4: Fixed & Micro-Expense Control (max 20 pts)
-  const recurringRatio = totalIncome > 0 ? (recurringExpense / totalIncome) * 100 : 0;
+  // Pillar 4: Fixed & Micro-Expense Control (0-20 pts, continuous)
+  const recurringRatio = totalIncome > 0 ? (recurringExpense / totalIncome) * 100 : (recurringExpense > 0 ? 100 : 0);
   const microRatio = totalExpense > 0 ? (microExpensesTotal / totalExpense) * 100 : 0;
   let controlScore = 20;
-  if (recurringRatio > 50) controlScore -= 8;
-  else if (recurringRatio > 40) controlScore -= 4;
-  if (microRatio > 20) controlScore -= 7;
-  else if (microRatio > 12) controlScore -= 3;
-  controlScore = Math.max(4, controlScore);
+  if (recurringRatio > 30) controlScore -= Math.min(11, Math.round((recurringRatio - 30) * 0.35));
+  if (microRatio > 8) controlScore -= Math.min(9, Math.round((microRatio - 8) * 0.45));
+  controlScore = Math.max(3, Math.round(controlScore));
 
   const score = Math.max(0, Math.min(100, Math.round(savingsScore + balanceScore + burnScore + controlScore)));
 
@@ -264,6 +305,7 @@ export function computeHealthyBudgetScore(state, monthTxs = null, monthMeta = nu
   const avgDailySpend = totalExpense / Math.max(1, elapsedDays);
 
   return {
+    hasData: true,
     score,
     grade,
     color,
