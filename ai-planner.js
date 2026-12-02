@@ -1,9 +1,9 @@
-// SpeseSmart - AI Financial Coach, Healthy Budget Engine, PAC Simulator & Smart Categorizer
+// SpeseSmart - Financial Coach Engine, Healthy Budget Score, PAC Simulator & Smart Categorizer
 
 export function autoCategorizeText(text, categories) {
   const lower = (text || '').toLowerCase();
   const rules = [
-    { cat: 'Cibo & Spesa', keys: ['esselunga', 'coop', 'conad', 'lidl', 'carrefour', 'eurospin', 'pam', 'supermercato', 'spesa', 'alimentari', 'esselunga', 'md ', 'aldi'] },
+    { cat: 'Cibo & Spesa', keys: ['esselunga', 'coop', 'conad', 'lidl', 'carrefour', 'eurospin', 'pam', 'supermercato', 'spesa', 'alimentari', 'md ', 'aldi'] },
     { cat: 'Ristoranti & Bar', keys: ['ristorante', 'pizzeria', 'pizza', 'bar ', 'caffè', 'caffe', 'starbucks', 'mcdonald', 'burger', 'sushi', 'deliveroo', 'glovo', 'justeat', 'just eat', 'trattoria', 'aperitivo', 'pranzo', 'cena'] },
     { cat: 'Casa & Utenze', keys: ['affitto', 'mutuo', 'enel', 'eni', 'a2a', 'bolletta', 'luce', 'gas', 'acqua', 'tim', 'vodafone', 'fastweb', 'iliad', 'wind', 'condominio', 'ikea', 'leroy'] },
     { cat: 'Trasporti', keys: ['benzina', 'carburante', 'eni station', 'q8', 'ip ', 'tamoil', 'autostrade', 'telepass', 'trenitalia', 'italo', 'atm', 'atac', 'uber', 'taxi', 'parcheggio', 'meccanico', 'assicurazione'] },
@@ -14,7 +14,6 @@ export function autoCategorizeText(text, categories) {
 
   for (const rule of rules) {
     if (rule.keys.some(k => lower.includes(k))) {
-      // Check if category exists in user's expense categories
       const exists = categories?.expense?.some(c => c.name === rule.cat);
       if (exists) return rule.cat;
     }
@@ -25,8 +24,8 @@ export function autoCategorizeText(text, categories) {
 const NEED_CATEGORIES = ['Cibo & Spesa', 'Casa & Utenze', 'Trasporti', 'Salute & Cura'];
 const WANT_CATEGORIES = ['Ristoranti & Bar', 'Svago & Hobby', 'Shopping', 'Altro'];
 
-export function computeHealthyBudgetScore(state) {
-  const txs = state.transactions || [];
+export function computeHealthyBudgetScore(state, monthTxs = null, monthMeta = null) {
+  const txs = Array.isArray(monthTxs) ? monthTxs : (state.transactions || []);
   let totalIncome = 0;
   let totalExpense = 0;
   let needsTotal = 0;
@@ -61,9 +60,10 @@ export function computeHealthyBudgetScore(state) {
   const netSavings = totalIncome - totalExpense;
   const savingsRate = totalIncome > 0 ? Math.max(-100, (netSavings / totalIncome) * 100) : 0;
 
-  // Pillar 1: Savings Rate (max 35 pts) - target >= 20%
+  // Pillar 1: Savings Rate (max 35 pts)
   let savingsScore = 0;
-  if (savingsRate >= 25) savingsScore = 35;
+  if (totalIncome === 0 && totalExpense === 0) savingsScore = 20;
+  else if (savingsRate >= 25) savingsScore = 35;
   else if (savingsRate >= 20) savingsScore = 31;
   else if (savingsRate >= 10) savingsScore = 22;
   else if (savingsRate > 0) savingsScore = 14;
@@ -79,10 +79,14 @@ export function computeHealthyBudgetScore(state) {
 
   // Pillar 3: Burn Rate vs Day of Month (max 20 pts)
   const today = new Date();
-  const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-  const currentDay = Math.max(1, today.getDate());
-  const expectedSpendRatio = currentDay / daysInMonth;
-  const actualSpendRatio = totalIncome > 0 ? totalExpense / totalIncome : 1;
+  const refYear = monthMeta ? monthMeta.year : today.getFullYear();
+  const refMonth = monthMeta ? monthMeta.month : today.getMonth();
+  const daysInMonth = new Date(refYear, refMonth + 1, 0).getDate();
+  const isPastMonth = monthMeta ? monthMeta.isPastMonth : false;
+  const elapsedDays = isPastMonth ? daysInMonth : Math.max(1, today.getDate());
+  const expectedSpendRatio = elapsedDays / daysInMonth;
+  const actualSpendRatio = totalIncome > 0 ? totalExpense / totalIncome : (totalExpense > 0 ? 1 : 0);
+
   let burnScore = 20;
   if (actualSpendRatio > expectedSpendRatio + 0.25) burnScore = 8;
   else if (actualSpendRatio > expectedSpendRatio + 0.12) burnScore = 14;
@@ -102,54 +106,90 @@ export function computeHealthyBudgetScore(state) {
 
   let grade = 'Eccellente';
   let color = '#10b981';
-  let badgeClass = 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30';
+  let badgeClass = 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25';
   if (score < 50) {
     grade = 'Critico';
-    color = '#ef4444';
-    badgeClass = 'bg-rose-500/20 text-rose-400 border-rose-500/30';
+    color = '#f43f5e';
+    badgeClass = 'bg-rose-500/15 text-rose-400 border-rose-500/25';
   } else if (score < 70) {
     grade = 'Migliorabile';
     color = '#f59e0b';
-    badgeClass = 'bg-amber-500/20 text-amber-400 border-amber-500/30';
+    badgeClass = 'bg-amber-500/15 text-amber-400 border-amber-500/25';
   } else if (score < 85) {
     grade = 'Buono';
-    color = '#3b82f6';
-    badgeClass = 'bg-blue-500/20 text-blue-400 border-blue-500/30';
+    color = '#38bdf8';
+    badgeClass = 'bg-sky-500/15 text-sky-400 border-sky-500/25';
   }
 
-  // Top category
   const sortedCats = Object.entries(byCategory).sort((a, b) => b[1] - a[1]);
   const topCat = sortedCats[0] || ['Nessuna', 0];
   const topWantCat = sortedCats.find(([c]) => WANT_CATEGORIES.includes(c)) || null;
 
-  // Peak spending day
   const sortedDays = Object.entries(byDay).sort((a, b) => b[1] - a[1]);
   const peakDay = sortedDays[0] || ['-', 0];
 
-  // Actionable AI Insights
+  // Rich, clickable Actionable Insights
   const insights = [];
 
   if (savingsRate >= 20) {
+    const excess = Math.max(0, netSavings - totalIncome * 0.2);
     insights.push({
+      id: 'savings_strong',
       type: 'positive',
-      icon: '🏆',
-      title: `Ottimo tasso di risparmio (${savingsRate.toFixed(1)}%)`,
-      text: `Stai risparmiando ${netSavings.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € questo mese, superando la soglia d'oro del 20%. Valuta di spostare l'eccedenza nel tuo PAC o negli Obiettivi.`
+      badge: 'Risparmio',
+      title: `Tasso di risparmio solido (${savingsRate.toFixed(1)}%)`,
+      text: `Stai risparmiando ${netSavings.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € nel periodo selezionato, sopra la soglia del 20%.`,
+      details: `Con un risparmio netto di ${netSavings.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € su ${totalIncome.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € di entrate, hai un surplus di ${excess.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € rispetto al target standard del 20%. Lasciare liquidità ferma sul conto corrente riduce il potere d'acquisto nel tempo.`,
+      impactMonthly: Math.round(excess),
+      impactAnnual: Math.round(excess * 12),
+      impactLabel: 'Surplus allocabile',
+      steps: [
+        `Destina almeno ${Math.max(50, Math.round(excess * 0.6))} € al tuo PAC mensile automatico nella sezione Investimenti.`,
+        'Verifica se il tuo Fondo Emergenza copre già 6 mesi di spese essenziali.',
+        'Sposta la liquidità extra sul conto dedicato ai risparmi remunerati.'
+      ],
+      relatedCategory: null,
+      promptQuestion: `Ho un risparmio del ${savingsRate.toFixed(1)}% (${netSavings.toFixed(0)} €). Come mi consigli di allocarlo tra obiettivi e PAC?`
     });
   } else if (savingsRate > 0) {
     const needed = Math.max(0, totalIncome * 0.2 - netSavings);
     insights.push({
+      id: 'savings_target',
       type: 'warning',
-      icon: '🎯',
-      title: `Risparmio al ${savingsRate.toFixed(1)}% (Obiettivo: 20%)`,
-      text: `Ti mancano solo ${needed.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € per raggiungere il benchmark del 20%. Ridurre del 15% le spese discrezionali ti porterebbe subito in zona verde.`
+      badge: 'Obiettivo 20%',
+      title: `Risparmio al ${savingsRate.toFixed(1)}% (target 20%)`,
+      text: `Mancano ${needed.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € per raggiungere il benchmark mensile del 20%.`,
+      details: `Attualmente stai accantonando ${netSavings.toLocaleString('it-IT', { minimumFractionDigits: 2 })} €. Per raggiungere il 20% delle tue entrate (${(totalIncome * 0.2).toLocaleString('it-IT', { minimumFractionDigits: 2 })} €), serve un recupero mirato di ${needed.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € sulle spese discrezionali.`,
+      impactMonthly: Math.round(needed),
+      impactAnnual: Math.round(needed * 12),
+      impactLabel: 'Recupero target',
+      steps: [
+        `Imposta un tetto settimanale ridotto di ${(needed / 4).toFixed(0)} € sulle spese extra.`,
+        'Attiva "Sottrai quota dal Safe-to-Spend" nella tab Obiettivi per proteggere i risparmi.',
+        'Rivedi le uscite non essenziali degli ultimi 14 giorni.'
+      ],
+      relatedCategory: topWantCat ? topWantCat[0] : null,
+      promptQuestion: `Come posso recuperare ${needed.toFixed(0)} € questo mese per arrivare al 20% di risparmio?`
     });
-  } else {
+  } else if (totalExpense > 0) {
+    const deficit = Math.abs(netSavings);
     insights.push({
+      id: 'savings_deficit',
       type: 'danger',
-      icon: '🚨',
+      badge: 'Attenzione',
       title: 'Uscite superiori alle entrate',
-      text: `Il saldo mensile è negativo di ${Math.abs(netSavings).toLocaleString('it-IT', { minimumFractionDigits: 2 })} €. Blocca le spese non essenziali per i prossimi giorni e rivedi le voci fisse.`
+      text: `Saldo negativo di ${deficit.toLocaleString('it-IT', { minimumFractionDigits: 2 })} €. Serve un piano di rientro immediato.`,
+      details: `Le spese (${totalExpense.toLocaleString('it-IT', { minimumFractionDigits: 2 })} €) hanno superato le entrate (${totalIncome.toLocaleString('it-IT', { minimumFractionDigits: 2 })} €). Questo erode la tua liquidità o i risparmi accumulati nei mesi precedenti.`,
+      impactMonthly: Math.round(deficit),
+      impactAnnual: Math.round(deficit * 12),
+      impactLabel: 'Disavanzo da coprire',
+      steps: [
+        'Sospendi gli acquisti discrezionali fino a fine mese.',
+        `Analizza la categoria "${topCat[0]}" (${topCat[1].toFixed(0)} €), attualmente la più pesante.`,
+        'Verifica se ci sono entrate non ancora registrate o rimborsi pendenti.'
+      ],
+      relatedCategory: topCat[0] !== 'Nessuna' ? topCat[0] : null,
+      promptQuestion: `Sono in negativo di ${deficit.toFixed(0)} € questo mese. Quali spese devo tagliare subito?`
     });
   }
 
@@ -157,32 +197,71 @@ export function computeHealthyBudgetScore(state) {
     const savingPotential = topWantCat[1] * 0.25;
     const annualGain = savingPotential * 12;
     insights.push({
+      id: 'optimize_top_want',
       type: 'tip',
-      icon: '💡',
+      badge: 'Ottimizzazione',
       title: `Ottimizza "${topWantCat[0]}"`,
-      text: `È la tua principale voce discrezionale (${topWantCat[1].toLocaleString('it-IT', { minimumFractionDigits: 2 })} €). Tagliandola del 25% risparmieresti ${savingPotential.toFixed(0)} €/mese — cioè ${annualGain.toFixed(0)} € l'anno.`
+      text: `Voce discrezionale principale (${topWantCat[1].toLocaleString('it-IT', { minimumFractionDigits: 2 })} €). Un taglio del 25% libera ${savingPotential.toFixed(0)} €/mese.`,
+      details: `La categoria "${topWantCat[0]}" rappresenta il ${totalExpense > 0 ? ((topWantCat[1] / totalExpense) * 100).toFixed(1) : 0}% delle tue uscite totali. Applicando una riduzione moderata del 25% senza rinunce drastiche, libereresti ${savingPotential.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € al mese (${annualGain.toLocaleString('it-IT', { maximumFractionDigits: 0 })} € l'anno).`,
+      impactMonthly: Math.round(savingPotential),
+      impactAnnual: Math.round(annualGain),
+      impactLabel: 'Risparmio potenziale',
+      steps: [
+        `Apri i movimenti filtrati per "${topWantCat[0]}" e individua le 2 spese più alte.`,
+        `Fissa un budget mensile massimo di ${(topWantCat[1] * 0.75).toFixed(0)} € per questa categoria.`,
+        `Se investi i ${savingPotential.toFixed(0)} €/mese risparmiati al 7% annuo, in 10 anni diventano circa ${Math.round(savingPotential * 173).toLocaleString('it-IT')} €.`
+      ],
+      relatedCategory: topWantCat[0],
+      promptQuestion: `Come posso ridurre del 25% la categoria ${topWantCat[0]} dove ho speso ${topWantCat[1].toFixed(0)} €?`
     });
   }
 
   if (recurringExpense > 0) {
+    const annualFixed = recurringExpense * 12;
+    const potentialCut = recurringExpense * 0.1;
     insights.push({
+      id: 'fixed_costs',
       type: 'info',
-      icon: '🔄',
-      title: `Impatto Spese Fisse: ${(recurringExpense * 12).toLocaleString('it-IT', { maximumFractionDigits: 0 })} €/anno`,
-      text: `Le spese ricorrenti assorbono il ${recurringRatio.toFixed(1)}% delle tue entrate (${recurringExpense.toFixed(2)} €/mese). Controlla nella tab Piano se ci sono abbonamenti poco usati.`
+      badge: 'Costi Fissi',
+      title: `Spese fisse: ${annualFixed.toLocaleString('it-IT', { maximumFractionDigits: 0 })} €/anno`,
+      text: `Assorbono il ${recurringRatio.toFixed(1)}% delle entrate (${recurringExpense.toFixed(2)} €/mese).`,
+      details: `Le tue spese ricorrenti impegnano automaticamente ${recurringExpense.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € ogni mese prima ancora che inizi a spendere. La regola prudenziale consiglia di mantenerle sotto il 50% delle entrate nette.`,
+      impactMonthly: Math.round(potentialCut),
+      impactAnnual: Math.round(potentialCut * 12),
+      impactLabel: 'Ottimizzazione stimata (10%)',
+      steps: [
+        'Controlla la sezione Obiettivi & Fisse → Spese Fisse & Abbonamenti.',
+        'Disdici o metti in pausa gli abbonamenti usati meno di 2 volte al mese.',
+        'Valuta tariffe annuali o condivisioni famiglia per streaming e utenze.'
+      ],
+      relatedCategory: null,
+      promptQuestion: `Le mie spese fisse sono ${recurringExpense.toFixed(0)} €/mese (${recurringRatio.toFixed(1)}%). Sono troppo alte?`
     });
   }
 
   if (microExpensesCount >= 2) {
+    const annualMicro = microExpensesTotal * 12;
     insights.push({
+      id: 'micro_expenses',
       type: 'tip',
-      icon: '☕',
+      badge: 'Micro-spese',
       title: `Effetto micro-spese (${microExpensesCount} acquisti ≤ 15€)`,
-      text: `Le piccole spese quotidiane sommano già ${microExpensesTotal.toFixed(2)} €. Impostare un tetto settimanale per i tasti rapidi aiuta a tenerle sotto controllo.`
+      text: `Le piccole spese quotidiane sommano ${microExpensesTotal.toFixed(2)} € (${annualMicro.toFixed(0)} €/anno a questo ritmo).`,
+      details: `Hai registrato ${microExpensesCount} spese non ricorrenti di piccolo importo (≤ 15 €). Singolarmente sembrano trascurabili, ma pesano per il ${microRatio.toFixed(1)}% sulle uscite del mese.`,
+      impactMonthly: Math.round(microExpensesTotal * 0.35),
+      impactAnnual: Math.round(microExpensesTotal * 0.35 * 12),
+      impactLabel: 'Risparmio riducendole del 35%',
+      steps: [
+        'Imposta un budget settimanale dedicato alle piccole spese (caffè, snack, bar).',
+        'Raggruppa gli acquisti piccoli in una spesa settimanale pianificata.',
+        'Controlla i tuoi Tasti Rapidi nella Home per monitorare le abitudini più frequenti.'
+      ],
+      relatedCategory: 'Ristoranti & Bar',
+      promptQuestion: `Ho ${microExpensesCount} micro-spese per ${microExpensesTotal.toFixed(0)} €. Come posso controllarle meglio?`
     });
   }
 
-  const avgDailySpend = totalExpense / Math.max(1, currentDay);
+  const avgDailySpend = totalExpense / Math.max(1, elapsedDays);
 
   return {
     score,
@@ -204,7 +283,7 @@ export function computeHealthyBudgetScore(state) {
     },
     pillars: [
       { name: 'Tasso di Risparmio', score: savingsScore, max: 35, detail: `${savingsRate.toFixed(1)}% salvato` },
-      { name: 'Equilibrio 50/30/20', score: balanceScore, max: 25, detail: `${needsPct.toFixed(0)}% Nec. / ${wantsPct.toFixed(0)}% Svago` },
+      { name: 'Equilibrio 50/30/20', score: balanceScore, max: 25, detail: `${needsPct.toFixed(0)}% Nec. / ${wantsPct.toFixed(0)}% Extra` },
       { name: 'Ritmo di Spesa', score: burnScore, max: 20, detail: `${avgDailySpend.toFixed(1)} €/giorno` },
       { name: 'Controllo Fisse & Micro', score: controlScore, max: 20, detail: `${recurringRatio.toFixed(0)}% fisse` }
     ],
@@ -222,8 +301,6 @@ export function computeHealthyBudgetScore(state) {
   };
 }
 
-// Endpoint del proxy serverless (su Vercel funziona automaticamente con '/api/ai-coach').
-// Per app iOS App Store / GitHub Pages, imposta qui l'URL del tuo deploy Vercel (es. 'https://spesesmart.vercel.app/api/ai-coach').
 export const AI_PROXY_ENDPOINT = '/api/ai-coach';
 
 export async function scanReceiptImage(imageBase64, mimeType, fileName, categories) {
@@ -247,7 +324,6 @@ export async function scanReceiptImage(imageBase64, mimeType, fileName, categori
     console.info('Proxy OCR non raggiungibile (uso simulazione locale):', err.message);
   }
 
-  // Fallback locale intelligente se offline o su hosting statico
   const cleanName = (fileName || '').replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ').trim();
   return {
     merchant: cleanName.length > 3 ? `Scontrino ${cleanName}` : 'Scontrino Scansionato',
@@ -258,13 +334,13 @@ export async function scanReceiptImage(imageBase64, mimeType, fileName, categori
   };
 }
 
-export async function answerFinancialQuestion(question, state) {
-  const analysis = computeHealthyBudgetScore(state);
+export async function answerFinancialQuestion(question, state, monthTxs = null, monthMeta = null) {
+  const analysis = computeHealthyBudgetScore(state, monthTxs, monthMeta);
   const { metrics, wrapped } = analysis;
 
-  // Chiamata trasparente al proxy serverless (invia SOLO aggregati anonimi, nessuna API key lato utente)
   try {
     const anonymizedSummary = {
+      mese_analizzato: monthMeta?.label || 'Mese corrente',
       punteggio_salute: analysis.score,
       entrate_mese: metrics.totalIncome,
       uscite_mese: metrics.totalExpense,
@@ -274,6 +350,8 @@ export async function answerFinancialQuestion(question, state) {
       categoria_principale: wrapped.topCategory,
       importo_categoria_principale: wrapped.topCategoryAmount,
       numero_obiettivi: (state.goals || []).length,
+      numero_conti: (state.accounts || []).length,
+      pac_automatico_mensile: (state.autoInvestments || []).filter(p => p.active).reduce((s, p) => s + (p.amount || 0), 0),
       valore_portafoglio: (state.investments || []).reduce((s, a) => s + a.quantity * a.currentPrice, 0)
     };
 
@@ -294,50 +372,58 @@ export async function answerFinancialQuestion(question, state) {
     console.info('Proxy AI offline/statico, uso motore locale:', err.message);
   }
 
-  // Motore AI locale istantaneo (funziona sempre anche offline a costo zero)
+  // Instant local engine fallback
   const q = question.toLowerCase();
   const amountMatch = q.match(/(\d+(?:[.,]\d+)?)/);
 
-  if (q.includes('permettermi') || q.includes('comprare') || q.includes('acquisto')) {
+  if (q.includes('permettermi') || q.includes('comprare') || q.includes('acquisto') || q.includes('spendere')) {
     const targetAmt = amountMatch ? parseFloat(amountMatch[1].replace(',', '.')) : 200;
     const afterPurchase = metrics.netSavings - targetAmt;
     if (afterPurchase >= metrics.totalIncome * 0.15) {
       return {
-        text: `✅ Sì, puoi permetterti ${targetAmt.toFixed(0)} €. Dopo l'acquisto ti resterebbero ancora ${afterPurchase.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € di margine mensile, mantenendo un buon risparmio.`,
-        source: 'SpeseSmart AI Engine (Locale)'
+        text: `Sì, puoi permetterti ${targetAmt.toFixed(0)} €. Dopo l'acquisto ti resterebbero ancora ${afterPurchase.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € di margine mensile, mantenendo un buon livello di risparmio.`,
+        source: 'Motore Analitico Locale'
       };
     } else if (afterPurchase > 0) {
       return {
-        text: `⚠️ Puoi coprire ${targetAmt.toFixed(0)} €, ma il tuo margine residuo scenderebbe a ${afterPurchase.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € (sotto la soglia prudenziale del 15%). Valuta di rimandarlo al mese prossimo o usare un salvadanaio.`,
-        source: 'SpeseSmart AI Engine (Locale)'
+        text: `Puoi coprire ${targetAmt.toFixed(0)} €, ma il margine residuo scenderebbe a ${afterPurchase.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € (sotto la soglia prudenziale del 15%). Valuta di rimandarlo o creare un obiettivo dedicato.`,
+        source: 'Motore Analitico Locale'
       };
     } else {
       return {
-        text: `🛑 Sconsigliato questo mese: una spesa di ${targetAmt.toFixed(0)} € porterebbe il bilancio mensile in negativo di ${Math.abs(afterPurchase).toLocaleString('it-IT', { minimumFractionDigits: 2 })} €. Crea un Obiettivo nella tab Piano per accumularli gradualmente!`,
-        source: 'SpeseSmart AI Engine (Locale)'
+        text: `Sconsigliato in questo mese: una spesa di ${targetAmt.toFixed(0)} € porterebbe il bilancio mensile in negativo di ${Math.abs(afterPurchase).toLocaleString('it-IT', { minimumFractionDigits: 2 })} €. Ti conviene accantonare la somma gradualmente nella sezione Obiettivi.`,
+        source: 'Motore Analitico Locale'
       };
     }
   }
 
-  if (q.includes('tagliare') || q.includes('risparmiare') || q.includes('ridurre')) {
+  if (q.includes('tagliare') || q.includes('risparmiare') || q.includes('ridurre') || q.includes('recuperare')) {
     const goalCut = amountMatch ? parseFloat(amountMatch[1].replace(',', '.')) : 150;
     const topCat = wrapped.topCategory;
     return {
-      text: `✂️ Per risparmiare ${goalCut.toFixed(0)} €/mese: concentra l'attenzione su "${topCat}" (${wrapped.topCategoryAmount.toFixed(0)} € spesi finora) e rivedi le spese fisse (${metrics.recurringExpense.toFixed(0)} €/mese). Tagliando anche solo 5 €/giorno sulle spese rapide risparmi subito 150 €/mese!`,
-      source: 'SpeseSmart AI Engine (Locale)'
+      text: `Per recuperare ${goalCut.toFixed(0)} €/mese, parti dalla tua voce principale "${topCat}" (${wrapped.topCategoryAmount.toFixed(0)} €) e verifica le spese fisse (${metrics.recurringExpense.toFixed(0)} €/mese). Ridurre di ${(goalCut / 30).toFixed(1)} € al giorno le spese variabili ti fa centrare il risultato senza stravolgere le abitudini.`,
+      source: 'Motore Analitico Locale'
     };
   }
 
   if (q.includes('abbonament') || q.includes('fiss')) {
     return {
-      text: `🔄 Le tue spese fisse e abbonamenti ammontano a ${metrics.recurringExpense.toLocaleString('it-IT', { minimumFractionDigits: 2 })} €/mese (${(metrics.recurringExpense * 12).toLocaleString('it-IT', { maximumFractionDigits: 0 })} €/anno), pari al ${metrics.recurringRatio.toFixed(1)}% delle entrate. Ideale mantenerle sotto il 50%.`,
-      source: 'SpeseSmart AI Engine (Locale)'
+      text: `Le spese fisse e gli abbonamenti ammontano a ${metrics.recurringExpense.toLocaleString('it-IT', { minimumFractionDigits: 2 })} €/mese (${(metrics.recurringExpense * 12).toLocaleString('it-IT', { maximumFractionDigits: 0 })} €/anno), pari al ${metrics.recurringRatio.toFixed(1)}% delle entrate. L'obiettivo ideale è restare sotto il 50%.`,
+      source: 'Motore Analitico Locale'
+    };
+  }
+
+  if (q.includes('pac') || q.includes('invest') || q.includes('allocar')) {
+    const autoPac = (state.autoInvestments || []).filter(p => p.active).reduce((s, p) => s + (p.amount || 0), 0);
+    return {
+      text: `Con un risparmio netto di ${metrics.netSavings.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € e ${autoPac.toFixed(0)} €/mese già impostati in PAC automatici, puoi destinare in sicurezza fino al 50-60% del surplus libero agli investimenti di lungo periodo, tenendo il resto sul conto risparmi.`,
+      source: 'Motore Analitico Locale'
     };
   }
 
   return {
-    text: `📊 Il tuo Healthy Budget Score è ${analysis.score}/100 (${analysis.grade}). Questo mese hai risparmiato ${metrics.netSavings.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € (${metrics.savingsRate.toFixed(1)}%), con una spesa media di ${metrics.avgDailySpend.toFixed(2)} €/giorno. La categoria più impattante è "${wrapped.topCategory}".`,
-    source: 'SpeseSmart AI Engine (Locale)'
+    text: `Il tuo Healthy Budget Score è ${analysis.score}/100 (${analysis.grade}). Nel mese selezionato il risparmio netto è di ${metrics.netSavings.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € (${metrics.savingsRate.toFixed(1)}%), con una media di ${metrics.avgDailySpend.toFixed(2)} €/giorno. La categoria più rilevante è "${wrapped.topCategory}".`,
+    source: 'Motore Analitico Locale'
   };
 }
 
