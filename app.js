@@ -1,21 +1,22 @@
-// SpeseSmart 2.0 - Application Core Logic
+// SpeseSmart 3.0 - Application Core Logic
 
 const defaultCategories = {
   expense: [
     { name: 'Cibo & Spesa', icon: '🛒', color: '#10b981' },
     { name: 'Ristoranti & Bar', icon: '🍔', color: '#f59e0b' },
-    { name: 'Casa & Utenze', icon: '🏠', color: '#3b82f6' },
-    { name: 'Trasporti', icon: '🚗', color: '#8b5cf6' },
+    { name: 'Casa & Utenze', icon: '🏠', color: '#38bdf8' },
+    { name: 'Trasporti', icon: '🚗', color: '#6366f1' },
     { name: 'Svago & Hobby', icon: '🎮', color: '#ec4899' },
     { name: 'Salute & Cura', icon: '💊', color: '#14b8a6' },
     { name: 'Shopping', icon: '🛍️', color: '#f97316' },
-    { name: 'Altro', icon: '📦', color: '#64748b' },
+    { name: 'Investimenti', icon: '📈', color: '#0ea5e9' },
+    { name: 'Altro', icon: '📦', color: '#64748b' }
   ],
   income: [
     { name: 'Stipendio', icon: '💼', color: '#10b981' },
-    { name: 'Freelance & Extra', icon: '💻', color: '#3b82f6' },
-    { name: 'Rendite & Investimenti', icon: '📈', color: '#8b5cf6' },
-    { name: 'Regali & Rimborsi', icon: '🎁', color: '#f59e0b' },
+    { name: 'Freelance & Extra', icon: '💻', color: '#38bdf8' },
+    { name: 'Rendite & Investimenti', icon: '📈', color: '#6366f1' },
+    { name: 'Regali & Rimborsi', icon: '🎁', color: '#f59e0b' }
   ]
 };
 
@@ -26,25 +27,98 @@ const defaultQuickAdds = [
   { id: 4, label: 'Benzina', amount: 30.00, category: 'Trasporti', icon: '⛽' }
 ];
 
+const defaultAccounts = [
+  { id: 'acc_main', name: 'Conto Principale', bank: 'Fineco / Intesa', initialBalance: 2400, color: '#10b981' },
+  { id: 'acc_inv', name: 'Conto Investimenti', bank: 'Directa / Trade Republic', initialBalance: 1150, color: '#38bdf8' },
+  { id: 'acc_sav', name: 'Conto Risparmio', bank: 'BBVA Deposito', initialBalance: 4550, color: '#f59e0b' }
+];
+
+const defaultAccountRouting = {
+  salary: 'acc_main',
+  expenses: 'acc_main',
+  investments: 'acc_inv',
+  savings: 'acc_sav'
+};
+
 const sampleInvestments = [
-  { id: 101, name: 'Vanguard FTSE All-World (VWCE)', ticker: 'BIT:VWCE', type: 'ETF & Azioni', quantity: 30, buyPrice: 104.50, currentPrice: 128.40, color: '#3b82f6' },
-  { id: 102, name: 'iShares Core S&P 500 (CSSPX)', ticker: 'BIT:CSSPX', type: 'ETF & Azioni', quantity: 45, buyPrice: 88.00, currentPrice: 114.20, color: '#06b6d4' },
+  { id: 101, name: 'Vanguard FTSE All-World (VWCE)', ticker: 'BIT:VWCE', type: 'ETF & Azioni', quantity: 30, buyPrice: 104.50, currentPrice: 128.40, color: '#38bdf8' },
+  { id: 102, name: 'iShares Core S&P 500 (CSSPX)', ticker: 'BIT:CSSPX', type: 'ETF & Azioni', quantity: 45, buyPrice: 88.00, currentPrice: 114.20, color: '#0ea5e9' },
   { id: 103, name: 'BTP Valore 2028 4.10%', ticker: 'BTP28', type: 'Obbligazioni & BTP', quantity: 100, buyPrice: 100.00, currentPrice: 102.60, color: '#10b981' },
   { id: 104, name: 'Conto Deposito Remunerato 3.75%', ticker: 'BBVA-DEP', type: 'Conti Deposito', quantity: 4000, buyPrice: 1.00, currentPrice: 1.0375, color: '#f59e0b' },
   { id: 105, name: 'Bitcoin (BTC)', ticker: 'CURRENCY:BTCEUR', type: 'Criptovalute', quantity: 0.045, buyPrice: 42000.00, currentPrice: 71200.00, color: '#f97316' }
 ];
 
-const sampleGoals = [
-  { id: 201, icon: '🛡️', name: 'Fondo Emergenza (6 mesi)', target: 5000, current: 3200, monthly: 150, deadline: '2027-12-01' },
-  { id: 202, icon: '✈️', name: 'Vacanza Giappone', target: 2500, current: 1050, monthly: 100, deadline: '2027-08-01' },
-  { id: 203, icon: '🚗', name: 'Assicurazione & Tagliando Auto', target: 600, current: 300, monthly: 50, deadline: '2027-06-01' }
+const sampleAutoInvestments = [
+  { id: 301, assetId: 101, amount: 200, dayOfMonth: 1, accountId: 'acc_inv', active: true, lastExecutedMonth: '2026-12' },
+  { id: 302, assetId: 102, amount: 100, dayOfMonth: 15, accountId: 'acc_inv', active: true, lastExecutedMonth: '2026-11' }
 ];
+
+const sampleGoals = [
+  { id: 201, icon: '🛡️', name: 'Fondo Emergenza (6 mesi)', target: 5000, current: 3200, monthly: 150, deadline: '2027-12-01', accountId: 'acc_sav' },
+  { id: 202, icon: '✈️', name: 'Vacanza Giappone', target: 2500, current: 1050, monthly: 100, deadline: '2027-08-01', accountId: 'acc_sav' },
+  { id: 203, icon: '🚗', name: 'Assicurazione & Tagliando Auto', target: 600, current: 300, monthly: 50, deadline: '2027-06-01', accountId: 'acc_sav' }
+];
+
+function getMonthKeyFromDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function buildInitialSampleTransactions() {
+  const now = new Date();
+  const cur = new Date(now.getFullYear(), now.getMonth(), 1);
+  const prev1 = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const prev2 = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+
+  const k0 = getMonthKeyFromDate(cur);
+  const k1 = getMonthKeyFromDate(prev1);
+  const k2 = getMonthKeyFromDate(prev2);
+
+  return [
+    // Current month
+    { id: 1, type: 'income', amount: 2150.00, category: 'Stipendio', note: 'Stipendio mensile', date: `${k0}-01`, recurring: true, accountId: 'acc_main' },
+    { id: 2, type: 'income', amount: 350.00, category: 'Freelance & Extra', note: 'Consulenza design', date: `${k0}-02`, recurring: false, accountId: 'acc_main' },
+    { id: 3, type: 'expense', amount: 650.00, category: 'Casa & Utenze', note: 'Affitto mensile', date: `${k0}-01`, recurring: true, accountId: 'acc_main' },
+    { id: 4, type: 'expense', amount: 185.50, category: 'Cibo & Spesa', note: 'Spesa supermercato Esselunga', date: `${k0}-02`, recurring: false, accountId: 'acc_main' },
+    { id: 5, type: 'expense', amount: 48.00, category: 'Ristoranti & Bar', note: 'Pizzeria con amici', date: `${k0}-02`, recurring: false, accountId: 'acc_main' },
+    { id: 6, type: 'expense', amount: 60.00, category: 'Trasporti', note: 'Rifornimento carburante', date: `${k0}-02`, recurring: false, accountId: 'acc_main' },
+    { id: 7, type: 'expense', amount: 39.90, category: 'Svago & Hobby', note: 'Abbonamento Palestra', date: `${k0}-01`, recurring: true, accountId: 'acc_main' },
+    { id: 8, type: 'expense', amount: 15.99, category: 'Svago & Hobby', note: 'Netflix + Spotify', date: `${k0}-01`, recurring: true, accountId: 'acc_main' },
+    { id: 9, type: 'expense', amount: 124.00, category: 'Shopping', note: 'Scarpe running', date: `${k0}-02`, recurring: false, accountId: 'acc_main' },
+
+    // Previous month (-1)
+    { id: 21, type: 'income', amount: 2150.00, category: 'Stipendio', note: 'Stipendio mensile', date: `${k1}-01`, recurring: true, accountId: 'acc_main' },
+    { id: 22, type: 'expense', amount: 650.00, category: 'Casa & Utenze', note: 'Affitto mensile', date: `${k1}-01`, recurring: true, accountId: 'acc_main' },
+    { id: 23, type: 'expense', amount: 312.40, category: 'Cibo & Spesa', note: 'Spesa alimentare mese', date: `${k1}-12`, recurring: false, accountId: 'acc_main' },
+    { id: 24, type: 'expense', amount: 94.00, category: 'Casa & Utenze', note: 'Bolletta luce e gas', date: `${k1}-15`, recurring: false, accountId: 'acc_main' },
+    { id: 25, type: 'expense', amount: 85.00, category: 'Ristoranti & Bar', note: 'Cene fuori & bar', date: `${k1}-19`, recurring: false, accountId: 'acc_main' },
+    { id: 26, type: 'expense', amount: 39.90, category: 'Svago & Hobby', note: 'Abbonamento Palestra', date: `${k1}-01`, recurring: true, accountId: 'acc_main' },
+    { id: 27, type: 'expense', amount: 15.99, category: 'Svago & Hobby', note: 'Netflix + Spotify', date: `${k1}-01`, recurring: true, accountId: 'acc_main' },
+    { id: 28, type: 'expense', amount: 72.00, category: 'Trasporti', note: 'Carburante & autostrada', date: `${k1}-22`, recurring: false, accountId: 'acc_main' },
+
+    // Two months ago (-2)
+    { id: 41, type: 'income', amount: 2150.00, category: 'Stipendio', note: 'Stipendio mensile', date: `${k2}-01`, recurring: true, accountId: 'acc_main' },
+    { id: 42, type: 'income', amount: 180.00, category: 'Regali & Rimborsi', note: 'Rimborso trasferta', date: `${k2}-14`, recurring: false, accountId: 'acc_main' },
+    { id: 43, type: 'expense', amount: 650.00, category: 'Casa & Utenze', note: 'Affitto mensile', date: `${k2}-01`, recurring: true, accountId: 'acc_main' },
+    { id: 44, type: 'expense', amount: 290.00, category: 'Cibo & Spesa', note: 'Spesa supermercato', date: `${k2}-10`, recurring: false, accountId: 'acc_main' },
+    { id: 45, type: 'expense', amount: 145.00, category: 'Shopping', note: 'Abbigliamento autunno', date: `${k2}-18`, recurring: false, accountId: 'acc_main' },
+    { id: 46, type: 'expense', amount: 55.89, category: 'Svago & Hobby', note: 'Palestra + Streaming', date: `${k2}-01`, recurring: true, accountId: 'acc_main' }
+  ];
+}
+
+function buildInitialSnapshots() {
+  const now = new Date();
+  const prev1 = getMonthKeyFromDate(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+  const prev2 = getMonthKeyFromDate(new Date(now.getFullYear(), now.getMonth() - 2, 1));
+  return {
+    [prev1]: { closingBalance: 880.71, portfolioValue: 24180.00, goalsTotalSaved: 4250.00 },
+    [prev2]: { closingBalance: 1189.11, portfolioValue: 23540.00, goalsTotalSaved: 3950.00 }
+  };
+}
 
 const todayISO = () => new Date().toISOString().split('T')[0];
 
 window.state = {
   currentTab: 'home',
-  analyticsSubTab: 'ai',
   invSubTab: 'portfolio',
   planSubTab: 'goals',
   monthOffset: 0,
@@ -53,29 +127,29 @@ window.state = {
   modalSelectedCategory: 'Cibo & Spesa',
   catMgrActiveTab: 'expense',
   txFilterType: 'all',
+  txCategoryFilterOpen: false,
+  txSelectedCategories: [],
   privacyMode: false,
-  isPro: true, // Demo mode defaults to Pro so user can explore everything; toggleable in Pro modal
+  isPro: true,
+  freeInvestmentUsed: false,
+  freePacUsed: false,
+  pacSessionUnlocked: false,
+  coachVoiceReply: false,
   deductGoalsFromSafe: true,
   receiptScansThisMonth: 0,
   parsedImportItems: [],
+  accounts: JSON.parse(JSON.stringify(defaultAccounts)),
+  accountRouting: JSON.parse(JSON.stringify(defaultAccountRouting)),
+  autoInvestments: JSON.parse(JSON.stringify(sampleAutoInvestments)),
+  monthlySnapshots: buildInitialSnapshots(),
   quickAdds: JSON.parse(JSON.stringify(defaultQuickAdds)),
   categories: JSON.parse(JSON.stringify(defaultCategories)),
   investments: JSON.parse(JSON.stringify(sampleInvestments)),
   goals: JSON.parse(JSON.stringify(sampleGoals)),
-  transactions: [
-    { id: 1, type: 'income', amount: 2150.00, category: 'Stipendio', note: 'Stipendio mensile', date: '2026-12-01', recurring: true },
-    { id: 2, type: 'income', amount: 350.00, category: 'Freelance & Extra', note: 'Consulenza design', date: '2026-12-02', recurring: false },
-    { id: 3, type: 'expense', amount: 650.00, category: 'Casa & Utenze', note: 'Affitto mensile', date: '2026-12-01', recurring: true },
-    { id: 4, type: 'expense', amount: 185.50, category: 'Cibo & Spesa', note: 'Spesa supermercato Esselunga', date: '2026-12-02', recurring: false },
-    { id: 5, type: 'expense', amount: 48.00, category: 'Ristoranti & Bar', note: 'Pizzeria con amici', date: '2026-12-03', recurring: false },
-    { id: 6, type: 'expense', amount: 60.00, category: 'Trasporti', note: 'Rifornimento carburante', date: '2026-12-03', recurring: false },
-    { id: 7, type: 'expense', amount: 39.90, category: 'Svago & Hobby', note: 'Abbonamento Palestra', date: '2026-12-01', recurring: true },
-    { id: 8, type: 'expense', amount: 15.99, category: 'Svago & Hobby', note: 'Netflix + Spotify', date: '2026-12-01', recurring: true },
-    { id: 9, type: 'expense', amount: 124.00, category: 'Shopping', note: 'Scarpe running', date: '2026-12-04', recurring: false }
-  ]
+  transactions: buildInitialSampleTransactions()
 };
 
-// Load saved state
+// Load saved state with backward-compatible migrations
 const savedRaw = localStorage.getItem('spesesmart_pwa_data');
 if (savedRaw) {
   try {
@@ -85,7 +159,14 @@ if (savedRaw) {
     if (parsed.investments) state.investments = parsed.investments;
     if (parsed.quickAdds && parsed.quickAdds.length > 0) state.quickAdds = parsed.quickAdds;
     if (parsed.goals) state.goals = parsed.goals;
+    if (parsed.accounts && parsed.accounts.length > 0) state.accounts = parsed.accounts;
+    if (parsed.accountRouting) state.accountRouting = { ...defaultAccountRouting, ...parsed.accountRouting };
+    if (Array.isArray(parsed.autoInvestments)) state.autoInvestments = parsed.autoInvestments;
+    if (parsed.monthlySnapshots) state.monthlySnapshots = { ...buildInitialSnapshots(), ...parsed.monthlySnapshots };
     if (typeof parsed.isPro === 'boolean') state.isPro = parsed.isPro;
+    if (typeof parsed.freeInvestmentUsed === 'boolean') state.freeInvestmentUsed = parsed.freeInvestmentUsed;
+    if (typeof parsed.freePacUsed === 'boolean') state.freePacUsed = parsed.freePacUsed;
+    if (typeof parsed.coachVoiceReply === 'boolean') state.coachVoiceReply = parsed.coachVoiceReply;
     if (typeof parsed.deductGoalsFromSafe === 'boolean') state.deductGoalsFromSafe = parsed.deductGoalsFromSafe;
     if (typeof parsed.privacyMode === 'boolean') state.privacyMode = parsed.privacyMode;
     if (typeof parsed.receiptScansThisMonth === 'number') state.receiptScansThisMonth = parsed.receiptScansThisMonth;
@@ -97,9 +178,16 @@ function persistState() {
     transactions: state.transactions,
     categories: state.categories,
     investments: state.investments,
+    autoInvestments: state.autoInvestments,
+    accounts: state.accounts,
+    accountRouting: state.accountRouting,
+    monthlySnapshots: state.monthlySnapshots,
     quickAdds: state.quickAdds,
     goals: state.goals,
     isPro: state.isPro,
+    freeInvestmentUsed: state.freeInvestmentUsed,
+    freePacUsed: state.freePacUsed,
+    coachVoiceReply: state.coachVoiceReply,
     deductGoalsFromSafe: state.deductGoalsFromSafe,
     privacyMode: state.privacyMode,
     receiptScansThisMonth: state.receiptScansThisMonth
@@ -111,12 +199,138 @@ function persistState() {
 }
 
 // ==========================================================
+// STRICT MODAL OVERLAY SCROLL-LOCK MANAGER
+// ==========================================================
+const openModalsStack = [];
+let savedScrollY = 0;
+
+function openOverlay(modalId) {
+  const el = document.getElementById(modalId);
+  if (!el) return;
+  if (openModalsStack.length === 0) {
+    savedScrollY = window.scrollY;
+    document.documentElement.classList.add('modal-open');
+    document.body.classList.add('modal-open');
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${savedScrollY}px`;
+    document.body.style.left = '0';
+    document.body.style.right = '0';
+  }
+  if (!openModalsStack.includes(modalId)) openModalsStack.push(modalId);
+  el.classList.remove('hidden');
+}
+
+function closeOverlay(modalId) {
+  const el = document.getElementById(modalId);
+  if (el) el.classList.add('hidden');
+  const idx = openModalsStack.indexOf(modalId);
+  if (idx !== -1) openModalsStack.splice(idx, 1);
+
+  if (openModalsStack.length === 0) {
+    document.documentElement.classList.remove('modal-open');
+    document.body.classList.remove('modal-open');
+    document.body.style.position = '';
+    document.body.style.top = '';
+    document.body.style.left = '';
+    document.body.style.right = '';
+    window.scrollTo(0, savedScrollY);
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && openModalsStack.length > 0) {
+    const topId = openModalsStack[openModalsStack.length - 1];
+    closeOverlay(topId);
+  }
+});
+
+// ==========================================================
+// MONTH HELPERS & HISTORICAL SNAPSHOTS
+// ==========================================================
+const monthNames = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
+
+function getSelectedMonthMeta() {
+  const now = new Date();
+  const target = new Date(now.getFullYear(), now.getMonth() + state.monthOffset, 1);
+  const year = target.getFullYear();
+  const month = target.getMonth();
+  const key = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const label = `${monthNames[month]} ${year}`;
+  const isCurrentMonth = state.monthOffset === 0;
+  const isPastMonth = state.monthOffset < 0;
+  const isFutureMonth = state.monthOffset > 0;
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  const defaultDateISO = isCurrentMonth ? todayISO() : `${key}-${String(lastDay).padStart(2, '0')}`;
+  return { year, month, key, label, isCurrentMonth, isPastMonth, isFutureMonth, defaultDateISO };
+}
+
+function getTransactionsForMonth(monthKey) {
+  return state.transactions.filter(t => (t.date || '').startsWith(monthKey));
+}
+
+function updateCurrentMonthSnapshot() {
+  const curKey = getMonthKeyFromDate(new Date());
+  const curTxs = getTransactionsForMonth(curKey);
+  let inc = 0, exp = 0;
+  curTxs.forEach(t => { if (t.type === 'income') inc += t.amount; else exp += t.amount; });
+  const portfolioVal = state.investments.reduce((s, a) => s + a.quantity * a.currentPrice, 0);
+  const goalsVal = state.goals.reduce((s, g) => s + (g.current || 0), 0);
+
+  state.monthlySnapshots[curKey] = {
+    closingBalance: inc - exp,
+    portfolioValue: portfolioVal,
+    goalsTotalSaved: goalsVal
+  };
+}
+
+function getSnapshotForSelectedMonth(meta, monthIncome, monthExpense) {
+  const currentPortfolio = state.investments.reduce((s, a) => s + a.quantity * a.currentPrice, 0);
+  const currentGoals = state.goals.reduce((s, g) => s + (g.current || 0), 0);
+
+  if (meta.isCurrentMonth) {
+    return {
+      closingBalance: monthIncome - monthExpense,
+      portfolioValue: currentPortfolio,
+      goalsTotalSaved: currentGoals
+    };
+  }
+
+  const saved = state.monthlySnapshots[meta.key];
+  if (saved) {
+    return {
+      closingBalance: (monthIncome > 0 || monthExpense > 0) ? (monthIncome - monthExpense) : saved.closingBalance,
+      portfolioValue: saved.portfolioValue,
+      goalsTotalSaved: saved.goalsTotalSaved
+    };
+  }
+
+  // Fallback estimation for arbitrary past months without an explicit snapshot
+  const monthsAgo = Math.abs(state.monthOffset);
+  const monthlyAutoPac = state.autoInvestments.filter(p => p.active).reduce((s, p) => s + (p.amount || 0), 0);
+  const monthlyGoalQuota = state.goals.reduce((s, g) => s + (g.monthly || 0), 0);
+
+  const estPortfolio = meta.isPastMonth
+    ? Math.max(0, currentPortfolio - (monthlyAutoPac * monthsAgo))
+    : currentPortfolio + (monthlyAutoPac * monthsAgo);
+  const estGoals = meta.isPastMonth
+    ? Math.max(0, currentGoals - (monthlyGoalQuota * monthsAgo))
+    : currentGoals + (monthlyGoalQuota * monthsAgo);
+
+  return {
+    closingBalance: monthIncome - monthExpense,
+    portfolioValue: estPortfolio,
+    goalsTotalSaved: estGoals
+  };
+}
+
+// ==========================================================
 // INITIALIZATION & APPLE PAY DEEP-LINK HANDLER
 // ==========================================================
 window.initSpeseSmartApp = function() {
   updateMonthLabel();
   applyPrivacyModeUI();
   updatePlanBadgeUI();
+  updateCoachVoiceUI();
 
   const deductCheckbox = document.getElementById('deductGoalsToggle');
   if (deductCheckbox) deductCheckbox.checked = state.deductGoalsFromSafe;
@@ -127,7 +341,7 @@ window.initSpeseSmartApp = function() {
     appleUrlBox.innerText = `${baseUrl}?add=1&amount=[Importo]&note=[Esercente]`;
   }
 
-  // Handle Apple Pay / iOS Shortcuts URL parameters (?add=1&amount=12.50&note=Esselunga)
+  // Handle Apple Pay / iOS Shortcuts URL parameters
   const params = new URLSearchParams(window.location.search);
   if (params.get('add') === '1' && params.get('amount')) {
     const rawAmt = parseFloat(params.get('amount').replace(',', '.'));
@@ -140,17 +354,19 @@ window.initSpeseSmartApp = function() {
         type: 'expense',
         amount: rawAmt,
         category: rawCat,
-        note: ` Pay • ${rawNote}`,
+        note: `Apple Pay • ${rawNote}`,
         date: todayISO(),
-        recurring: false
+        recurring: false,
+        accountId: state.accountRouting.expenses || state.accounts[0]?.id
       });
       persistState();
-      showToast(` Apple Pay registrato: -${rawAmt.toFixed(2)} € (${rawCat})`);
-      // Clean URL without reloading
+      showToast(`Apple Pay registrato: -${rawAmt.toFixed(2)} € (${rawCat})`);
       window.history.replaceState({}, document.title, window.location.pathname);
     }
   }
 
+  // Check if any automatic PAC investments are due this month
+  checkDueAutoInvestments();
   renderAll();
 };
 
@@ -169,6 +385,31 @@ function getCategoryMeta(catName, type) {
   return list.find(c => c.name === catName) || { name: catName, icon: '🏷️', color: '#64748b' };
 }
 
+function getAccountById(accId) {
+  return state.accounts.find(a => a.id === accId) || state.accounts[0] || { id: 'acc_main', name: 'Conto Principale', color: '#10b981' };
+}
+
+function getAccountLiveBalance(acc) {
+  let bal = parseFloat(acc.initialBalance) || 0;
+  state.transactions.forEach(t => {
+    const txAccId = t.accountId || state.accountRouting[t.type === 'income' ? 'salary' : 'expenses'] || state.accounts[0]?.id;
+    if (txAccId === acc.id) {
+      if (t.type === 'income') bal += parseFloat(t.amount) || 0;
+      else bal -= parseFloat(t.amount) || 0;
+    }
+  });
+  return bal;
+}
+
+function getAccountRolesList(accId) {
+  const roles = [];
+  if (state.accountRouting.salary === accId) roles.push('Stipendio');
+  if (state.accountRouting.expenses === accId) roles.push('Spese');
+  if (state.accountRouting.investments === accId) roles.push('Investimenti');
+  if (state.accountRouting.savings === accId) roles.push('Risparmi');
+  return roles;
+}
+
 window.showToast = function(msg) {
   const toast = document.getElementById('toast');
   const toastMsg = document.getElementById('toastMsg');
@@ -182,19 +423,24 @@ window.showToast = function(msg) {
 };
 
 // ==========================================================
-// NAVIGATION & SUB-TABS
+// NAVIGATION & MONTH SWITCHER
 // ==========================================================
-const monthNames = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
-
 function updateMonthLabel() {
-  const now = new Date();
-  const d = new Date(now.getFullYear(), now.getMonth() + state.monthOffset, 1);
+  const meta = getSelectedMonthMeta();
   const el = document.getElementById('currentMonthLabel');
-  if (el) el.innerText = `${monthNames[d.getMonth()]} ${d.getFullYear()}`;
+  if (el) el.innerText = meta.label;
+  const todayBtn = document.getElementById('backToTodayBtn');
+  if (todayBtn) todayBtn.classList.toggle('hidden', meta.isCurrentMonth);
 }
 
 window.changeMonth = function(delta) {
   state.monthOffset += delta;
+  updateMonthLabel();
+  renderAll();
+};
+
+window.resetToCurrentMonth = function() {
+  state.monthOffset = 0;
   updateMonthLabel();
   renderAll();
 };
@@ -208,30 +454,25 @@ window.switchTab = function(tabId, subTab = null) {
     if (content) content.classList.toggle('hidden', t !== tabId);
     if (btn) {
       btn.className = t === tabId
-        ? 'flex flex-col items-center gap-1 text-emerald-400 transition min-w-[56px]'
-        : 'flex flex-col items-center gap-1 text-slate-400 hover:text-white transition min-w-[56px]';
+        ? 'flex flex-col items-center justify-center gap-1 text-emerald-400 transition py-0.5'
+        : 'flex flex-col items-center justify-center gap-1 text-[#717A8C] hover:text-white transition py-0.5';
     }
   });
 
-  if (tabId === 'analytics' && subTab) setAnalyticsSubTab(subTab);
   if (tabId === 'investments' && subTab) setInvSubTab(subTab);
   if (tabId === 'plan' && subTab) setPlanSubTab(subTab);
-  if (tabId === 'investments') renderPacSimulator();
+  if (tabId === 'investments') {
+    updateInvestmentFreeGates();
+    renderPacSimulator();
+  }
+  if (tabId === 'analytics') {
+    renderChart();
+    if (subTab === 'coach') {
+      setTimeout(() => document.getElementById('coachSection')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+    }
+  }
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
-};
-
-window.setAnalyticsSubTab = function(sub) {
-  state.analyticsSubTab = sub;
-  document.getElementById('analyticsSubAi').classList.toggle('hidden', sub !== 'ai');
-  document.getElementById('analyticsSubCharts').classList.toggle('hidden', sub !== 'charts');
-  document.getElementById('subTabBtnAi').className = sub === 'ai'
-    ? 'py-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-md transition'
-    : 'py-2 rounded-xl text-slate-400 hover:text-white transition';
-  document.getElementById('subTabBtnCharts').className = sub === 'charts'
-    ? 'py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-extrabold shadow-md transition'
-    : 'py-2 rounded-xl text-slate-400 hover:text-white transition';
-  if (sub === 'charts') renderChart();
 };
 
 window.setInvSubTab = function(sub) {
@@ -239,11 +480,12 @@ window.setInvSubTab = function(sub) {
   document.getElementById('invSubPortfolio').classList.toggle('hidden', sub !== 'portfolio');
   document.getElementById('invSubPac').classList.toggle('hidden', sub !== 'pac');
   document.getElementById('subTabBtnPortfolio').className = sub === 'portfolio'
-    ? 'py-2 rounded-xl bg-indigo-600 text-white shadow-md transition'
-    : 'py-2 rounded-xl text-slate-400 hover:text-white transition';
+    ? 'py-2 rounded-xl bg-white/[0.12] text-white transition'
+    : 'py-2 rounded-xl text-[#8A92A3] hover:text-white transition';
   document.getElementById('subTabBtnPac').className = sub === 'pac'
-    ? 'py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-extrabold shadow-md transition'
-    : 'py-2 rounded-xl text-slate-400 hover:text-white transition';
+    ? 'py-2 rounded-xl bg-white/[0.12] text-white transition'
+    : 'py-2 rounded-xl text-[#8A92A3] hover:text-white transition';
+  updateInvestmentFreeGates();
   if (sub === 'pac') renderPacSimulator();
 };
 
@@ -252,11 +494,11 @@ window.setPlanSubTab = function(sub) {
   document.getElementById('planSubGoals').classList.toggle('hidden', sub !== 'goals');
   document.getElementById('planSubSubs').classList.toggle('hidden', sub !== 'subs');
   document.getElementById('subTabBtnGoals').className = sub === 'goals'
-    ? 'py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold shadow-md transition'
-    : 'py-2 rounded-xl text-slate-400 hover:text-white transition';
+    ? 'py-2 rounded-xl bg-white/[0.12] text-white transition'
+    : 'py-2 rounded-xl text-[#8A92A3] hover:text-white transition';
   document.getElementById('subTabBtnSubs').className = sub === 'subs'
-    ? 'py-2 rounded-xl bg-indigo-600 text-white shadow-md transition'
-    : 'py-2 rounded-xl text-slate-400 hover:text-white transition';
+    ? 'py-2 rounded-xl bg-white/[0.12] text-white transition'
+    : 'py-2 rounded-xl text-[#8A92A3] hover:text-white transition';
 };
 
 // ==========================================================
@@ -266,7 +508,7 @@ window.togglePrivacyMode = function() {
   state.privacyMode = !state.privacyMode;
   applyPrivacyModeUI();
   persistState();
-  showToast(state.privacyMode ? '🕶️ Modalità in pubblico attiva' : '👁️ Cifre visibili');
+  showToast(state.privacyMode ? 'Modalità Privacy attiva' : 'Importi visibili');
 };
 
 function applyPrivacyModeUI() {
@@ -278,7 +520,7 @@ function applyPrivacyModeUI() {
     eye.classList.toggle('hidden', state.privacyMode);
     eyeOff.classList.toggle('hidden', !state.privacyMode);
   }
-  if (txt) txt.innerText = state.privacyMode ? 'Privato' : 'In Pubblico';
+  if (txt) txt.innerText = state.privacyMode ? 'Nascosto' : 'Visibile';
 }
 
 function updatePlanBadgeUI() {
@@ -287,49 +529,45 @@ function updatePlanBadgeUI() {
   if (badge) {
     if (state.isPro) {
       badge.innerText = 'PRO';
-      badge.className = 'px-1.5 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wider bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-sm hover:opacity-90 transition';
+      badge.className = 'px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-amber-400/15 text-amber-300 border border-amber-400/25 hover:bg-amber-400/25 transition';
     } else {
       badge.innerText = 'FREE';
-      badge.className = 'px-1.5 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wider bg-slate-800 text-slate-300 border border-slate-700 hover:border-amber-400 transition';
+      badge.className = 'px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-white/[0.07] text-[#A1A8B6] border border-white/[0.1] hover:border-amber-400/50 transition';
     }
   }
   if (demoBtn) {
     demoBtn.innerText = state.isPro ? 'Passa a Free' : 'Attiva Demo Pro';
     demoBtn.className = state.isPro
-      ? 'px-3.5 py-2 rounded-xl bg-slate-700 text-white font-bold text-xs transition'
-      : 'px-3.5 py-2 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs transition';
+      ? 'px-3.5 py-2 rounded-xl bg-white/[0.1] text-white font-semibold text-xs transition flex-shrink-0'
+      : 'px-3.5 py-2 rounded-xl bg-amber-400 text-[#1A1304] font-bold text-xs transition flex-shrink-0';
   }
 }
 
 window.openPremiumModal = function() {
   updatePlanBadgeUI();
-  document.getElementById('premiumModal').classList.remove('hidden');
+  openOverlay('premiumModal');
 };
-window.closePremiumModal = function() {
-  document.getElementById('premiumModal').classList.add('hidden');
-};
+window.closePremiumModal = function() { closeOverlay('premiumModal'); };
+
 window.toggleDemoProPlan = function() {
   state.isPro = !state.isPro;
+  if (!state.isPro) state.pacSessionUnlocked = false;
   persistState();
   updatePlanBadgeUI();
   renderAll();
-  showToast(state.isPro ? '👑 Modalità SpeseSmart PRO attivata!' : '🆓 Modalità Piano FREE attiva');
+  showToast(state.isPro ? 'SpeseSmart PRO attivato' : 'Modalità Piano FREE attiva');
 };
 
 // ==========================================================
 // SETTINGS & APPLE PAY iOS SHORTCUTS
 // ==========================================================
-window.openSettingsModal = function() {
-  document.getElementById('settingsModal').classList.remove('hidden');
-};
-window.closeSettingsModal = function() {
-  document.getElementById('settingsModal').classList.add('hidden');
-};
+window.openSettingsModal = function() { openOverlay('settingsModal'); };
+window.closeSettingsModal = function() { closeOverlay('settingsModal'); };
 
 window.copyApplePayShortcutUrl = function() {
   const txt = document.getElementById('applePayUrlPreview').innerText;
   navigator.clipboard.writeText(txt).then(() => {
-    showToast('📋 URL Comandi Rapidi iOS copiato!');
+    showToast('URL Comandi Rapidi iOS copiato');
   }).catch(() => showToast('Copia manuale dall\'anteprima'));
 };
 
@@ -340,32 +578,184 @@ window.testApplePayDeepLink = function() {
     type: 'expense',
     amount: 4.80,
     category: cat,
-    note: ' Pay • Starbucks Milano',
+    note: 'Apple Pay • Starbucks Milano',
     date: todayISO(),
-    recurring: false
+    recurring: false,
+    accountId: state.accountRouting.expenses || state.accounts[0]?.id
   });
   persistState();
   renderAll();
   closeSettingsModal();
-  showToast(' Simulazione Apple Pay: -4,80 € registrati automaticamente!');
+  showToast('Simulazione Apple Pay: -4,80 € registrati');
+};
+
+// ==========================================================
+// MULTI-ACCOUNT & ACTION ROUTING
+// ==========================================================
+function renderHomeAccountsStrip() {
+  const row = document.getElementById('homeAccountsRow');
+  if (!row) return;
+  row.innerHTML = state.accounts.map(acc => {
+    const bal = getAccountLiveBalance(acc);
+    const roles = getAccountRolesList(acc.id);
+    const roleText = roles.length > 0 ? roles.join(' · ') : 'Generico';
+    return `
+      <div onclick="openAccountsModal()" class="surface-card hover:border-white/[0.15] rounded-2xl px-3.5 py-3 min-w-[155px] flex-shrink-0 cursor-pointer transition">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <span class="w-2 h-2 rounded-full flex-shrink-0" style="background:${acc.color || '#10b981'}"></span>
+          <span class="text-[10px] text-[#717A8C] truncate">${roleText}</span>
+        </div>
+        <span class="text-xs font-semibold text-white block truncate">${acc.name}</span>
+        <span class="text-sm font-bold text-[#F4F5F7] num privacy-blur block mt-0.5">${formatEUR(bal)}</span>
+      </div>
+    `;
+  }).join('') + `
+    <button onclick="openAccountsModal()" class="surface-card hover:border-white/[0.18] rounded-2xl px-4 py-3 min-w-[100px] flex-shrink-0 flex flex-col items-center justify-center gap-1 text-[#8A92A3] hover:text-white transition">
+      <span class="text-base font-light leading-none">+</span>
+      <span class="text-[10px] font-semibold">Nuovo conto</span>
+    </button>
+  `;
+}
+
+function populateAccountSelect(selectId, selectedAccId = null) {
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+  sel.innerHTML = state.accounts.map(a =>
+    `<option value="${a.id}" ${a.id === selectedAccId ? 'selected' : ''}>${a.name}</option>`
+  ).join('');
+}
+
+window.openAccountsModal = function() {
+  resetAccountForm();
+  renderAccountsManager();
+  openOverlay('accountsModal');
+};
+window.closeAccountsModal = function() { closeOverlay('accountsModal'); };
+
+function renderAccountsManager() {
+  const listEl = document.getElementById('accountsManagerList');
+  if (listEl) {
+    listEl.innerHTML = state.accounts.map(acc => {
+      const bal = getAccountLiveBalance(acc);
+      const roles = getAccountRolesList(acc.id);
+      return `
+        <div class="p-3 rounded-2xl bg-[#0D0F14] border border-white/[0.06] flex items-center justify-between gap-2">
+          <div onclick="editAccount('${acc.id}')" class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+            <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${acc.color || '#10b981'}"></span>
+            <div class="min-w-0">
+              <span class="text-xs font-semibold text-white block truncate">${acc.name}</span>
+              <span class="text-[10px] text-[#717A8C] block truncate">${acc.bank ? acc.bank + ' · ' : ''}${roles.length ? roles.join(', ') : 'Nessun ruolo'}</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <span class="text-xs font-bold text-white num privacy-blur">${formatEUR(bal)}</span>
+            ${state.accounts.length > 1 ? `<button onclick="deleteAccount('${acc.id}')" class="text-[11px] text-[#717A8C] hover:text-rose-400 px-1.5 py-1 transition">Elimina</button>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  populateAccountSelect('routeSalarySelect', state.accountRouting.salary);
+  populateAccountSelect('routeExpensesSelect', state.accountRouting.expenses);
+  populateAccountSelect('routeInvestmentsSelect', state.accountRouting.investments);
+  populateAccountSelect('routeSavingsSelect', state.accountRouting.savings);
+}
+
+window.editAccount = function(accId) {
+  const acc = state.accounts.find(a => a.id === accId);
+  if (!acc) return;
+  document.getElementById('editAccountId').value = acc.id;
+  document.getElementById('accountFormHeading').innerText = `Modifica: ${acc.name}`;
+  document.getElementById('accNameInput').value = acc.name;
+  document.getElementById('accBankInput').value = acc.bank || '';
+  document.getElementById('accBalanceInput').value = acc.initialBalance;
+  document.getElementById('accColorInput').value = acc.color || '#10b981';
+  document.getElementById('accCancelEditBtn').classList.remove('hidden');
+};
+
+window.resetAccountForm = function() {
+  document.getElementById('editAccountId').value = '';
+  document.getElementById('accountFormHeading').innerText = 'Aggiungi Nuovo Conto';
+  document.getElementById('accNameInput').value = '';
+  document.getElementById('accBankInput').value = '';
+  document.getElementById('accBalanceInput').value = '';
+  document.getElementById('accColorInput').value = '#10b981';
+  document.getElementById('accCancelEditBtn').classList.add('hidden');
+};
+
+window.saveAccountFromForm = function() {
+  const editId = document.getElementById('editAccountId').value;
+  const name = document.getElementById('accNameInput').value.trim();
+  const bank = document.getElementById('accBankInput').value.trim();
+  const initialBalance = parseFloat(document.getElementById('accBalanceInput').value) || 0;
+  const color = document.getElementById('accColorInput').value || '#10b981';
+
+  if (!name) {
+    showToast('Inserisci il nome del conto');
+    return;
+  }
+
+  if (editId) {
+    const idx = state.accounts.findIndex(a => a.id === editId);
+    if (idx !== -1) state.accounts[idx] = { ...state.accounts[idx], name, bank, initialBalance, color };
+    showToast('Conto aggiornato');
+  } else {
+    state.accounts.push({ id: `acc_${Date.now()}`, name, bank, initialBalance, color });
+    showToast(`Conto "${name}" aggiunto`);
+  }
+
+  resetAccountForm();
+  persistState();
+  renderAccountsManager();
+  renderAll();
+};
+
+window.deleteAccount = function(accId) {
+  if (state.accounts.length <= 1) return;
+  if (!confirm('Eliminare questo conto?')) return;
+  state.accounts = state.accounts.filter(a => a.id !== accId);
+  const fallbackId = state.accounts[0].id;
+  ['salary', 'expenses', 'investments', 'savings'].forEach(k => {
+    if (state.accountRouting[k] === accId) state.accountRouting[k] = fallbackId;
+  });
+  persistState();
+  renderAccountsManager();
+  renderAll();
+  showToast('Conto rimosso');
+};
+
+window.saveAccountRouting = function() {
+  state.accountRouting = {
+    salary: document.getElementById('routeSalarySelect').value,
+    expenses: document.getElementById('routeExpensesSelect').value,
+    investments: document.getElementById('routeInvestmentsSelect').value,
+    savings: document.getElementById('routeSavingsSelect').value
+  };
+  persistState();
+  renderAccountsManager();
+  renderHomeAccountsStrip();
+  showToast('Assegnazione conti aggiornata');
 };
 
 // ==========================================================
 // QUICK ADD (2 TAP) + CUSTOMIZER
 // ==========================================================
 window.quickAdd = function(amount, category, note) {
+  const meta = getSelectedMonthMeta();
   state.transactions.unshift({
     id: Date.now(),
     type: 'expense',
     amount: parseFloat(amount),
     category,
     note,
-    date: todayISO(),
-    recurring: false
+    date: meta.defaultDateISO,
+    recurring: false,
+    accountId: state.accountRouting.expenses || state.accounts[0]?.id
   });
   persistState();
   renderAll();
-  showToast(state.privacyMode ? '⚡ Spesa rapida salvata!' : `⚡ Aggiunto: -${parseFloat(amount).toFixed(2)} € (${note})`);
+  showToast(state.privacyMode ? 'Spesa rapida salvata' : `Aggiunto: -${parseFloat(amount).toFixed(2)} € (${note})`);
 };
 
 window.renderQuickAddButtons = function() {
@@ -373,39 +763,37 @@ window.renderQuickAddButtons = function() {
   if (!row) return;
   const visibleItems = state.isPro ? state.quickAdds : state.quickAdds.slice(0, 4);
   row.innerHTML = visibleItems.map(item => `
-    <button onclick="quickAdd(${item.amount}, '${item.category.replace(/'/g, "\\'")}', '${item.label.replace(/'/g, "\\'")}')" class="glass-card hover:border-emerald-500/50 p-2.5 rounded-2xl text-center transition flex flex-col items-center group active:scale-95">
-      <span class="text-xl mb-0.5">${item.icon || '🏷️'}</span>
-      <span class="text-[11px] font-extrabold text-white group-hover:text-emerald-400 privacy-blur">${parseFloat(item.amount).toFixed(2).replace('.', ',')} €</span>
-      <span class="text-[10px] text-slate-400 truncate w-full">${item.label}</span>
+    <button onclick="quickAdd(${item.amount}, '${item.category.replace(/'/g, "\\'")}', '${item.label.replace(/'/g, "\\'")}')" class="surface-card hover:border-emerald-500/40 p-2.5 rounded-2xl text-center transition flex flex-col items-center group active:scale-95">
+      <span class="text-lg mb-1">${item.icon || '🏷️'}</span>
+      <span class="text-[11px] font-bold text-white group-hover:text-emerald-400 num privacy-blur">${parseFloat(item.amount).toFixed(2).replace('.', ',')} €</span>
+      <span class="text-[10px] text-[#8A92A3] truncate w-full mt-0.5">${item.label}</span>
     </button>
   `).join('');
 };
 
 window.openQuickAddCustomizer = function() {
   renderQuickAddCustomizerForm();
-  document.getElementById('quickAddModal').classList.remove('hidden');
+  openOverlay('quickAddModal');
 };
-window.closeQuickAddCustomizer = function() {
-  document.getElementById('quickAddModal').classList.add('hidden');
-};
+window.closeQuickAddCustomizer = function() { closeOverlay('quickAddModal'); };
 
 window.renderQuickAddCustomizerForm = function() {
   const container = document.getElementById('quickAddCustomizerList');
   if (!container) return;
   const expCats = state.categories.expense;
   container.innerHTML = state.quickAdds.map((item, idx) => `
-    <div class="p-3 bg-slate-950/80 border border-slate-800 rounded-2xl space-y-2">
+    <div class="p-3 bg-[#0D0F14] border border-white/[0.06] rounded-2xl space-y-2">
       <div class="flex items-center justify-between">
-        <span class="text-xs font-bold text-emerald-400">Tasto #${idx + 1}</span>
+        <span class="text-xs font-semibold text-emerald-400">Tasto #${idx + 1}</span>
         ${state.quickAdds.length > 2 ? `<button onclick="removeQuickAddSlot(${idx})" class="text-[10px] text-rose-400 hover:underline">Rimuovi</button>` : ''}
       </div>
       <div class="grid grid-cols-12 gap-2">
-        <input type="text" id="qa_icon_${idx}" value="${item.icon || '🏷️'}" maxlength="4" class="col-span-3 bg-slate-900 border border-slate-700 rounded-xl py-1.5 text-center text-lg text-white">
-        <input type="text" id="qa_label_${idx}" value="${item.label}" placeholder="Nome" class="col-span-9 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-semibold text-white">
+        <input type="text" id="qa_icon_${idx}" value="${item.icon || '🏷️'}" maxlength="4" class="col-span-3 bg-[#161922] border border-white/[0.08] rounded-xl py-1.5 text-center text-lg text-white">
+        <input type="text" id="qa_label_${idx}" value="${item.label}" placeholder="Nome" class="col-span-9 bg-[#161922] border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs font-medium text-white">
       </div>
       <div class="grid grid-cols-12 gap-2">
-        <input type="number" step="0.10" id="qa_amount_${idx}" value="${item.amount}" class="col-span-5 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold text-emerald-400">
-        <select id="qa_cat_${idx}" class="col-span-7 bg-slate-900 border border-slate-700 rounded-xl px-2 py-1.5 text-xs text-white">
+        <input type="number" step="0.10" id="qa_amount_${idx}" value="${item.amount}" class="col-span-5 bg-[#161922] border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs font-bold text-emerald-400 num">
+        <select id="qa_cat_${idx}" class="col-span-7 bg-[#161922] border border-white/[0.08] rounded-xl px-2 py-1.5 text-xs text-white">
           ${expCats.map(c => `<option value="${c.name}" ${c.name === item.category ? 'selected' : ''}>${c.icon} ${c.name}</option>`).join('')}
         </select>
       </div>
@@ -415,7 +803,7 @@ window.renderQuickAddCustomizerForm = function() {
 
 window.addNewQuickAddSlot = function() {
   if (!state.isPro && state.quickAdds.length >= 4) {
-    showToast('👑 Nel piano Free puoi avere fino a 4 tasti rapidi');
+    showToast('Nel piano Free puoi avere fino a 4 tasti rapidi');
     openPremiumModal();
     return;
   }
@@ -443,7 +831,7 @@ window.saveQuickAddCustomizer = function() {
   persistState();
   renderQuickAddButtons();
   closeQuickAddCustomizer();
-  showToast('⚡ Tasti rapidi aggiornati!');
+  showToast('Spese rapide aggiornate');
 };
 
 window.resetQuickAdds = function() {
@@ -455,19 +843,20 @@ window.resetQuickAdds = function() {
 };
 
 // ==========================================================
-// TRANSACTIONS CRUD & CSV EXPORT
+// TRANSACTIONS CRUD, FILTERS (MULTI-CATEGORY) & CSV EXPORT
 // ==========================================================
 window.openAddModal = function(isRecurringPreset = false) {
+  const meta = getSelectedMonthMeta();
   document.getElementById('editTxId').value = '';
   document.getElementById('modalTitle').innerText = 'Nuovo Movimento';
   document.getElementById('modalSubmitBtn').innerText = 'Salva Movimento';
   document.getElementById('modalAmount').value = '';
   document.getElementById('modalNote').value = '';
-  document.getElementById('modalDate').value = todayISO();
+  document.getElementById('modalDate').value = meta.defaultDateISO;
   document.getElementById('modalRecurring').checked = isRecurringPreset;
   setModalType('expense');
-  document.getElementById('addModal').classList.remove('hidden');
-  setTimeout(() => document.getElementById('modalAmount').focus(), 80);
+  openOverlay('addModal');
+  setTimeout(() => document.getElementById('modalAmount')?.focus(), 80);
 };
 
 window.openEditModal = function(id) {
@@ -480,25 +869,25 @@ window.openEditModal = function(id) {
   document.getElementById('modalNote').value = tx.note;
   document.getElementById('modalDate').value = tx.date;
   document.getElementById('modalRecurring').checked = !!tx.recurring;
-  setModalType(tx.type, tx.category);
-  document.getElementById('addModal').classList.remove('hidden');
+  setModalType(tx.type, tx.category, tx.accountId);
+  openOverlay('addModal');
 };
 
-window.closeModal = function() {
-  document.getElementById('addModal').classList.add('hidden');
-};
+window.closeModal = function() { closeOverlay('addModal'); };
 
-window.setModalType = function(type, preselectedCat = null) {
+window.setModalType = function(type, preselectedCat = null, preselectedAccId = null) {
   state.modalSelectedType = type;
   document.getElementById('typeBtnExpense').className = type === 'expense'
     ? 'py-2 rounded-lg text-xs font-bold bg-rose-500 text-white transition'
-    : 'py-2 rounded-lg text-xs font-bold text-slate-400 transition';
+    : 'py-2 rounded-lg text-xs font-semibold text-[#8A92A3] transition';
   document.getElementById('typeBtnIncome').className = type === 'income'
-    ? 'py-2 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 transition'
-    : 'py-2 rounded-lg text-xs font-bold text-slate-400 transition';
+    ? 'py-2 rounded-lg text-xs font-bold bg-emerald-500 text-[#07140E] transition'
+    : 'py-2 rounded-lg text-xs font-semibold text-[#8A92A3] transition';
 
   const list = state.categories[type] || [];
   state.modalSelectedCategory = preselectedCat || list[0]?.name || 'Altro';
+  const defaultAccId = preselectedAccId || (type === 'income' ? state.accountRouting.salary : state.accountRouting.expenses) || state.accounts[0]?.id;
+  populateAccountSelect('modalAccount', defaultAccId);
   renderModalCategoryGrid();
 };
 
@@ -508,7 +897,7 @@ function renderModalCategoryGrid() {
   grid.innerHTML = list.map(cat => {
     const active = cat.name === state.modalSelectedCategory;
     return `
-      <button type="button" onclick="selectModalCategory('${cat.name.replace(/'/g, "\\'")}')" class="flex items-center gap-2 p-2 rounded-xl text-left text-xs font-semibold border transition ${active ? 'bg-emerald-500/20 border-emerald-400 text-white' : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600'}">
+      <button type="button" onclick="selectModalCategory('${cat.name.replace(/'/g, "\\'")}')" class="flex items-center gap-2 p-2 rounded-xl text-left text-xs font-medium border transition ${active ? 'bg-emerald-500/15 border-emerald-500/50 text-white' : 'bg-[#0D0F14] border-white/[0.06] text-[#A1A8B6] hover:border-white/[0.15]'}">
         <span>${cat.icon}</span>
         <span class="truncate">${cat.name}</span>
       </button>
@@ -527,6 +916,7 @@ window.saveTransactionFromModal = function() {
   const note = document.getElementById('modalNote').value.trim() || state.modalSelectedCategory;
   const date = document.getElementById('modalDate').value || todayISO();
   const recurring = document.getElementById('modalRecurring').checked;
+  const accountId = document.getElementById('modalAccount').value || state.accounts[0]?.id;
 
   if (!amount || amount <= 0) {
     showToast('Inserisci un importo valido');
@@ -536,11 +926,11 @@ window.saveTransactionFromModal = function() {
   if (editId) {
     const idx = state.transactions.findIndex(t => String(t.id) === String(editId));
     if (idx !== -1) {
-      state.transactions[idx] = { ...state.transactions[idx], type: state.modalSelectedType, amount, category: state.modalSelectedCategory, note, date, recurring };
-      showToast('Movimento aggiornato!');
+      state.transactions[idx] = { ...state.transactions[idx], type: state.modalSelectedType, amount, category: state.modalSelectedCategory, note, date, recurring, accountId };
+      showToast('Movimento aggiornato');
     }
   } else {
-    state.transactions.unshift({ id: Date.now(), type: state.modalSelectedType, amount, category: state.modalSelectedCategory, note, date, recurring });
+    state.transactions.unshift({ id: Date.now(), type: state.modalSelectedType, amount, category: state.modalSelectedCategory, note, date, recurring, accountId });
     showToast(`Salvato: ${formatEUR(amount)} in ${state.modalSelectedCategory}`);
   }
 
@@ -562,44 +952,108 @@ window.setTxFilter = function(type) {
     const btn = document.getElementById(`txFilter${t.charAt(0).toUpperCase() + t.slice(1)}`);
     if (!btn) return;
     btn.className = t === type
-      ? 'px-3.5 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-bold transition'
-      : 'px-3.5 py-1.5 rounded-xl bg-slate-900 text-slate-300 font-semibold border border-slate-800 transition';
+      ? 'px-3.5 py-1.5 rounded-xl bg-emerald-500 text-[#07140E] font-bold transition whitespace-nowrap'
+      : 'px-3.5 py-1.5 rounded-xl bg-[#12141A] text-[#A1A8B6] font-medium border border-white/[0.07] transition whitespace-nowrap';
   });
   renderTransactionList();
 };
 
+window.toggleTxCategoryFilterBar = function() {
+  state.txCategoryFilterOpen = !state.txCategoryFilterOpen;
+  renderTxCategoryFilterUI();
+};
+
+window.toggleTxCategorySelection = function(catName) {
+  const idx = state.txSelectedCategories.indexOf(catName);
+  if (idx === -1) state.txSelectedCategories.push(catName);
+  else state.txSelectedCategories.splice(idx, 1);
+  renderTxCategoryFilterUI();
+  renderTransactionList();
+};
+
+window.clearTxCategorySelection = function() {
+  state.txSelectedCategories = [];
+  renderTxCategoryFilterUI();
+  renderTransactionList();
+};
+
+function renderTxCategoryFilterUI() {
+  const bar = document.getElementById('txCategoryFilterBar');
+  const btn = document.getElementById('txFilterCategoriesBtn');
+  const badge = document.getElementById('txCatSelectedBadge');
+  const row = document.getElementById('txCategoryPillsRow');
+  if (!bar || !btn || !row) return;
+
+  const activeCount = state.txSelectedCategories.length;
+  bar.classList.toggle('hidden', !state.txCategoryFilterOpen);
+
+  if (state.txCategoryFilterOpen || activeCount > 0) {
+    btn.className = 'px-3.5 py-1.5 rounded-xl bg-white/[0.14] text-white font-semibold border border-emerald-500/40 transition whitespace-nowrap flex items-center gap-1.5';
+  } else {
+    btn.className = 'px-3.5 py-1.5 rounded-xl bg-[#12141A] text-[#A1A8B6] font-medium border border-white/[0.07] transition whitespace-nowrap flex items-center gap-1.5';
+  }
+
+  if (badge) {
+    badge.classList.toggle('hidden', activeCount === 0);
+    badge.innerText = activeCount;
+  }
+
+  const allCats = [...state.categories.expense, ...state.categories.income];
+  const uniqueCats = [];
+  const seen = new Set();
+  allCats.forEach(c => {
+    if (!seen.has(c.name)) {
+      seen.add(c.name);
+      uniqueCats.push(c);
+    }
+  });
+
+  const clearBtn = activeCount > 0
+    ? `<button onclick="clearTxCategorySelection()" class="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-300 border border-rose-500/25 text-[11px] font-semibold whitespace-nowrap transition">Azzera (${activeCount})</button>`
+    : '';
+
+  row.innerHTML = clearBtn + uniqueCats.map(c => {
+    const isSel = state.txSelectedCategories.includes(c.name);
+    return `
+      <button onclick="toggleTxCategorySelection('${c.name.replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-xl text-[11px] font-medium whitespace-nowrap border transition flex items-center gap-1.5 ${isSel ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-300 font-semibold' : 'bg-[#12141A] border-white/[0.07] text-[#A1A8B6] hover:text-white'}">
+        <span>${c.icon}</span>
+        <span>${c.name}</span>
+      </button>
+    `;
+  }).join('');
+}
+
 window.exportTransactionsCSV = function() {
-  const rows = [['Data', 'Tipo', 'Categoria', 'Nota', 'Importo', 'Ricorrente']];
-  state.transactions.forEach(t => {
-    rows.push([t.date, t.type === 'income' ? 'Entrata' : 'Uscita', `"${t.category}"`, `"${(t.note || '').replace(/"/g, '""')}"`, t.amount.toFixed(2), t.recurring ? 'Si' : 'No']);
+  const meta = getSelectedMonthMeta();
+  const rows = [['Data', 'Tipo', 'Conto', 'Categoria', 'Nota', 'Importo', 'Ricorrente']];
+  getTransactionsForMonth(meta.key).forEach(t => {
+    const acc = getAccountById(t.accountId);
+    rows.push([t.date, t.type === 'income' ? 'Entrata' : 'Uscita', `"${acc.name}"`, `"${t.category}"`, `"${(t.note || '').replace(/"/g, '""')}"`, t.amount.toFixed(2), t.recurring ? 'Si' : 'No']);
   });
   const csv = rows.map(r => r.join(',')).join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = `SpeseSmart_Export_${todayISO()}.csv`;
+  link.download = `SpeseSmart_${meta.key}.csv`;
   link.click();
-  showToast('📄 File CSV esportato!');
+  showToast(`CSV esportato (${meta.label})`);
 };
 
 // ==========================================================
-// AI RECEIPT SCANNER (OCR)
+// RECEIPT SCANNER (OCR)
 // ==========================================================
 window.openReceiptModal = function() {
   if (!state.isPro && state.receiptScansThisMonth >= 3) {
-    showToast('👑 Hai raggiunto il limite di 3 scontrini/mese nel piano Free');
+    showToast('Limite di 3 scontrini/mese raggiunto nel piano Free');
     openPremiumModal();
     return;
   }
   document.getElementById('receiptResultBox').classList.add('hidden');
   document.getElementById('btnConfirmReceipt').disabled = true;
   populateReceiptCategorySelect();
-  document.getElementById('receiptModal').classList.remove('hidden');
+  openOverlay('receiptModal');
 };
-
-window.closeReceiptModal = function() {
-  document.getElementById('receiptModal').classList.add('hidden');
-};
+window.closeReceiptModal = function() { closeOverlay('receiptModal'); };
 
 function populateReceiptCategorySelect(selected = null) {
   const sel = document.getElementById('receiptExtCat');
@@ -636,18 +1090,18 @@ window.simulateReceiptScan = function(merchant, amount, category) {
   overlay.classList.remove('hidden');
   setTimeout(() => {
     overlay.classList.add('hidden');
-    fillReceiptPreview(merchant, amount, category, todayISO());
-  }, 850);
+    fillReceiptPreview(merchant, amount, category, getSelectedMonthMeta().defaultDateISO);
+  }, 750);
 };
 
 function fillReceiptPreview(merchant, amount, category, dateStr = null) {
   document.getElementById('receiptExtAmount').value = (parseFloat(amount) || 0).toFixed(2);
-  document.getElementById('receiptExtDate').value = dateStr || todayISO();
+  document.getElementById('receiptExtDate').value = dateStr || getSelectedMonthMeta().defaultDateISO;
   document.getElementById('receiptExtNote').value = merchant;
   populateReceiptCategorySelect(category);
   document.getElementById('receiptResultBox').classList.remove('hidden');
   document.getElementById('btnConfirmReceipt').disabled = false;
-  showToast('🧾 Scontrino letto con successo!');
+  showToast('Scontrino elaborato');
 }
 
 window.confirmReceiptTransaction = function() {
@@ -655,15 +1109,23 @@ window.confirmReceiptTransaction = function() {
   const date = document.getElementById('receiptExtDate').value || todayISO();
   const note = document.getElementById('receiptExtNote').value.trim() || 'Scontrino';
   const category = document.getElementById('receiptExtCat').value;
-
   if (!amount || amount <= 0) return;
 
-  state.transactions.unshift({ id: Date.now(), type: 'expense', amount, category, note: `🧾 ${note}`, date, recurring: false });
+  state.transactions.unshift({
+    id: Date.now(),
+    type: 'expense',
+    amount,
+    category,
+    note,
+    date,
+    recurring: false,
+    accountId: state.accountRouting.expenses || state.accounts[0]?.id
+  });
   state.receiptScansThisMonth++;
   persistState();
   closeReceiptModal();
   renderAll();
-  showToast(`✅ Spesa da scontrino salvata: -${formatEUR(amount)}`);
+  showToast(`Spesa registrata: -${formatEUR(amount)}`);
 };
 
 // ==========================================================
@@ -671,18 +1133,16 @@ window.confirmReceiptTransaction = function() {
 // ==========================================================
 window.openImportModal = function() {
   if (!state.isPro) {
-    showToast('👑 L\'importazione CSV bancaria è una funzione Pro');
+    showToast('L\'importazione CSV è una funzione SpeseSmart Pro');
     openPremiumModal();
     return;
   }
   state.parsedImportItems = [];
   document.getElementById('btnConfirmImport').disabled = true;
-  document.getElementById('importPreviewList').innerHTML = '<div class="text-center text-xs text-slate-500 py-6">Seleziona un file CSV bancario o carica i movimenti dimostrativi</div>';
-  document.getElementById('importModal').classList.remove('hidden');
+  document.getElementById('importPreviewList').innerHTML = '<div class="text-center text-xs text-[#717A8C] py-6">Seleziona un file CSV bancario o carica i movimenti dimostrativi</div>';
+  openOverlay('importModal');
 };
-window.closeImportModal = function() {
-  document.getElementById('importModal').classList.add('hidden');
-};
+window.closeImportModal = function() { closeOverlay('importModal'); };
 
 window.handleCsvFileUpload = function(event) {
   const file = event.target.files?.[0];
@@ -694,7 +1154,7 @@ window.handleCsvFileUpload = function(event) {
     lines.slice(1).forEach((line, idx) => {
       const cols = line.split(/[;,]/).map(c => c.replace(/^"|"$/g, '').trim());
       if (cols.length < 3) return;
-      const date = cols[0].match(/\d{4}-\d{2}-\d{2}/) ? cols[0] : todayISO();
+      const date = cols[0].match(/\d{4}-\d{2}-\d{2}/) ? cols[0] : getSelectedMonthMeta().defaultDateISO;
       const desc = cols[1] || 'Movimento Bancario';
       const rawNum = parseFloat((cols[2] || '0').replace(',', '.'));
       if (isNaN(rawNum) || rawNum === 0) return;
@@ -711,18 +1171,19 @@ window.handleCsvFileUpload = function(event) {
     }
     state.parsedImportItems = items;
     renderImportPreview();
-    showToast(`${items.length} movimenti letti dal CSV!`);
+    showToast(`${items.length} movimenti letti dal CSV`);
   };
   reader.readAsText(file);
 };
 
 window.loadSampleBankStatement = function() {
+  const d = getSelectedMonthMeta().defaultDateISO;
   const rawSamples = [
-    { date: todayISO(), desc: 'ESSELUNGA SUPERSTORE MILANO', amount: 64.30, type: 'expense' },
-    { date: todayISO(), desc: 'ENI STATION CARBURANTE', amount: 50.00, type: 'expense' },
-    { date: todayISO(), desc: 'DELIVEROO CENA SUSHI', amount: 32.50, type: 'expense' },
-    { date: todayISO(), desc: 'AMAZON EU MARKETPLACE', amount: 24.90, type: 'expense' },
-    { date: todayISO(), desc: 'BONIFICO RIMBORSO SPESE', amount: 120.00, type: 'income' }
+    { date: d, desc: 'ESSELUNGA SUPERSTORE MILANO', amount: 64.30, type: 'expense' },
+    { date: d, desc: 'ENI STATION CARBURANTE', amount: 50.00, type: 'expense' },
+    { date: d, desc: 'DELIVEROO CENA SUSHI', amount: 32.50, type: 'expense' },
+    { date: d, desc: 'AMAZON EU MARKETPLACE', amount: 24.90, type: 'expense' },
+    { date: d, desc: 'BONIFICO RIMBORSO SPESE', amount: 120.00, type: 'income' }
   ];
   state.parsedImportItems = rawSamples.map((s, idx) => ({
     ...s,
@@ -730,17 +1191,17 @@ window.loadSampleBankStatement = function() {
     category: s.type === 'income' ? 'Regali & Rimborsi' : (window.AIPlanner ? window.AIPlanner.autoCategorizeText(s.desc, state.categories) : 'Altro')
   }));
   renderImportPreview();
-  showToast('5 movimenti bancari analizzati!');
+  showToast('5 movimenti bancari analizzati');
 };
 
 function renderImportPreview() {
   document.getElementById('importPreviewList').innerHTML = state.parsedImportItems.map(item => `
-    <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs gap-2">
+    <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#161922] border border-white/[0.06] text-xs gap-2">
       <div class="truncate flex-1">
-        <span class="font-bold text-white block truncate">${item.desc}</span>
-        <span class="text-[10px] text-slate-400">${item.date} • ${item.category}</span>
+        <span class="font-semibold text-white block truncate">${item.desc}</span>
+        <span class="text-[10px] text-[#717A8C]">${item.date} • ${item.category}</span>
       </div>
-      <span class="font-extrabold ${item.type === 'expense' ? 'text-rose-400' : 'text-emerald-400'}">${item.type === 'expense' ? '-' : '+'}${item.amount.toFixed(2)} €</span>
+      <span class="font-bold num ${item.type === 'expense' ? 'text-rose-400' : 'text-emerald-400'}">${item.type === 'expense' ? '-' : '+'}${item.amount.toFixed(2)} €</span>
     </div>
   `).join('');
   document.getElementById('btnConfirmImport').disabled = state.parsedImportItems.length === 0;
@@ -748,48 +1209,161 @@ function renderImportPreview() {
 
 window.confirmImport = function() {
   state.parsedImportItems.forEach(item => {
-    state.transactions.unshift({ id: Date.now() + Math.random(), type: item.type, amount: item.amount, category: item.category, note: item.desc, date: item.date, recurring: false });
+    const accId = item.type === 'income' ? state.accountRouting.salary : state.accountRouting.expenses;
+    state.transactions.unshift({
+      id: Date.now() + Math.random(),
+      type: item.type,
+      amount: item.amount,
+      category: item.category,
+      note: item.desc,
+      date: item.date,
+      recurring: false,
+      accountId: accId || state.accounts[0]?.id
+    });
   });
   persistState();
   closeImportModal();
   renderAll();
-  showToast(`🎉 ${state.parsedImportItems.length} movimenti importati!`);
+  showToast(`${state.parsedImportItems.length} movimenti importati`);
 };
 
 // ==========================================================
-// INVESTMENTS & PAC SIMULATOR
+// INVESTMENTS, AUTOMATIC PAC & FREE ONE-TIME GATES
 // ==========================================================
+function updateInvestmentFreeGates() {
+  const banner = document.getElementById('invFreeNoticeBanner');
+  const bannerTxt = document.getElementById('invFreeNoticeText');
+
+  const invGate = document.getElementById('invProLockGate');
+  const invContent = document.getElementById('invPortfolioContent');
+
+  const pacGate = document.getElementById('pacProLockGate');
+  const pacContent = document.getElementById('pacSimulatorContent');
+  const pacResultCard = document.getElementById('pacResultCard');
+  const pacFreeRunBtn = document.getElementById('pacFreeRunBtn');
+
+  if (state.isPro) {
+    if (banner) banner.classList.add('hidden');
+    if (invGate) invGate.classList.add('hidden');
+    if (invContent) invContent.classList.remove('hidden');
+    if (pacGate) pacGate.classList.add('hidden');
+    if (pacContent) pacContent.classList.remove('hidden');
+    if (pacResultCard) pacResultCard.classList.remove('hidden');
+    if (pacFreeRunBtn) pacFreeRunBtn.classList.add('hidden');
+    return;
+  }
+
+  // FREE MODE LOGIC (one-time lifetime usage for Investments & PAC Simulator)
+  if (state.invSubTab === 'portfolio') {
+    if (state.freeInvestmentUsed) {
+      if (banner) banner.classList.add('hidden');
+      if (invGate) invGate.classList.remove('hidden');
+      if (invContent) invContent.classList.add('hidden');
+    } else {
+      if (banner) banner.classList.remove('hidden');
+      if (bannerTxt) bannerTxt.innerText = 'Piano Free: hai 1 operazione gratuita sugli Investimenti (una tantum).';
+      if (invGate) invGate.classList.add('hidden');
+      if (invContent) invContent.classList.remove('hidden');
+    }
+  } else {
+    if (state.freePacUsed && !state.pacSessionUnlocked) {
+      if (banner) banner.classList.add('hidden');
+      if (pacGate) pacGate.classList.remove('hidden');
+      if (pacContent) pacContent.classList.add('hidden');
+    } else if (state.freePacUsed && state.pacSessionUnlocked) {
+      if (banner) banner.classList.remove('hidden');
+      if (bannerTxt) bannerTxt.innerText = 'Hai usato la tua simulazione PAC gratuita. Passa a Pro per simulazioni illimitate.';
+      if (pacGate) pacGate.classList.add('hidden');
+      if (pacContent) pacContent.classList.remove('hidden');
+      if (pacResultCard) pacResultCard.classList.remove('hidden');
+      if (pacFreeRunBtn) pacFreeRunBtn.classList.add('hidden');
+    } else {
+      if (banner) banner.classList.remove('hidden');
+      if (bannerTxt) bannerTxt.innerText = 'Piano Free: imposta i parametri e avvia la tua unica simulazione PAC gratuita.';
+      if (pacGate) pacGate.classList.add('hidden');
+      if (pacContent) pacContent.classList.remove('hidden');
+      if (pacResultCard) pacResultCard.classList.add('hidden');
+      if (pacFreeRunBtn) pacFreeRunBtn.classList.remove('hidden');
+    }
+  }
+}
+
+window.onPacSliderChange = function() {
+  if (!state.isPro && state.freePacUsed) {
+    // User already burned their 1 free simulation and tries to change parameters again
+    state.pacSessionUnlocked = false;
+    updateInvestmentFreeGates();
+    showToast('Prova gratuita PAC esaurita. Passa a Pro per nuove simulazioni.');
+    return;
+  }
+  if (!state.isPro && !state.freePacUsed) {
+    // Just update slider labels until they click "Calcola Simulazione PAC"
+    const initial = parseFloat(document.getElementById('pacInitialInput').value) || 0;
+    const monthly = parseFloat(document.getElementById('pacMonthlyInput').value) || 0;
+    const rate = parseFloat(document.getElementById('pacRateInput').value) || 7;
+    const years = parseInt(document.getElementById('pacYearsInput').value) || 15;
+    document.getElementById('pacInitLabel').innerText = `${initial.toLocaleString('it-IT')} €`;
+    document.getElementById('pacMonthlyLabel').innerText = `${monthly.toLocaleString('it-IT')} € / mese`;
+    document.getElementById('pacRateLabel').innerText = `${rate.toFixed(1)}%`;
+    document.getElementById('pacYearsLabel').innerText = `${years} anni`;
+    return;
+  }
+  renderPacSimulator();
+};
+
+window.executeFreePacSimulation = function() {
+  if (!state.isPro && state.freePacUsed) {
+    openPremiumModal();
+    return;
+  }
+  state.freePacUsed = true;
+  state.pacSessionUnlocked = true;
+  persistState();
+  updateInvestmentFreeGates();
+  renderPacSimulator();
+  showToast('Simulazione PAC completata (prova gratuita utilizzata)');
+};
+
+function consumeFreeInvestmentAction() {
+  if (!state.isPro) {
+    state.freeInvestmentUsed = true;
+    persistState();
+    updateInvestmentFreeGates();
+    showToast('Operazione salvata. Prova gratuita Investimenti completata.');
+  }
+}
+
 window.openAddAssetModal = function() {
-  if (!state.isPro && state.investments.length >= 3) {
-    showToast('👑 Nel piano Free puoi tracciare fino a 3 asset');
+  if (!state.isPro && state.freeInvestmentUsed) {
     openPremiumModal();
     return;
   }
   document.getElementById('editAssetId').value = '';
-  document.getElementById('assetModalTitle').innerText = '📈 Aggiungi Strumento';
+  document.getElementById('assetModalTitle').innerText = 'Aggiungi Strumento';
   document.getElementById('assetName').value = '';
   document.getElementById('assetTicker').value = '';
   document.getElementById('assetQuantity').value = '';
   document.getElementById('assetBuyPrice').value = '';
-  document.getElementById('addAssetModal').classList.remove('hidden');
+  openOverlay('addAssetModal');
 };
 
 window.openEditAssetModal = function(id) {
+  if (!state.isPro && state.freeInvestmentUsed) {
+    openPremiumModal();
+    return;
+  }
   const a = state.investments.find(x => x.id === id);
   if (!a) return;
   document.getElementById('editAssetId').value = a.id;
-  document.getElementById('assetModalTitle').innerText = '✏️ Modifica Strumento';
+  document.getElementById('assetModalTitle').innerText = 'Modifica Strumento';
   document.getElementById('assetName').value = a.name;
   document.getElementById('assetTicker').value = a.ticker;
   document.getElementById('assetType').value = a.type;
   document.getElementById('assetQuantity').value = a.quantity;
   document.getElementById('assetBuyPrice').value = a.buyPrice;
-  document.getElementById('addAssetModal').classList.remove('hidden');
+  openOverlay('addAssetModal');
 };
-
-window.closeAssetModal = function() {
-  document.getElementById('addAssetModal').classList.add('hidden');
-};
+window.closeAssetModal = function() { closeOverlay('addAssetModal'); };
 
 window.saveAssetFromModal = function() {
   const editId = document.getElementById('editAssetId').value;
@@ -804,26 +1378,32 @@ window.saveAssetFromModal = function() {
     return;
   }
 
-  const colors = { 'ETF & Azioni': '#3b82f6', 'Obbligazioni & BTP': '#10b981', 'Conti Deposito': '#f59e0b', 'Criptovalute': '#f97316', 'Oro & Materie Prime': '#eab308' };
+  const colors = { 'ETF & Azioni': '#38bdf8', 'Obbligazioni & BTP': '#10b981', 'Conti Deposito': '#f59e0b', 'Criptovalute': '#f97316', 'Oro & Materie Prime': '#eab308' };
   const simulatedCurrent = parseFloat((buyPrice * (1 + (Math.random() * 0.14 - 0.02))).toFixed(2));
 
   if (editId) {
     const idx = state.investments.findIndex(a => String(a.id) === String(editId));
-    if (idx !== -1) state.investments[idx] = { ...state.investments[idx], name, ticker, type, quantity, buyPrice, color: colors[type] || '#3b82f6' };
-    showToast('Asset aggiornato!');
+    if (idx !== -1) state.investments[idx] = { ...state.investments[idx], name, ticker, type, quantity, buyPrice, color: colors[type] || '#38bdf8' };
+    showToast('Asset aggiornato');
   } else {
-    state.investments.push({ id: Date.now(), name, ticker, type, quantity, buyPrice, currentPrice: simulatedCurrent, color: colors[type] || '#3b82f6' });
-    showToast(`Asset ${ticker} aggiunto!`);
+    state.investments.push({ id: Date.now(), name, ticker, type, quantity, buyPrice, currentPrice: simulatedCurrent, color: colors[type] || '#38bdf8' });
+    showToast(`Asset ${ticker} aggiunto`);
   }
 
+  consumeFreeInvestmentAction();
   persistState();
   closeAssetModal();
   renderAll();
 };
 
 window.deleteAsset = function(id) {
+  if (!state.isPro && state.freeInvestmentUsed) {
+    openPremiumModal();
+    return;
+  }
   if (!confirm('Rimuovere questo strumento dal portafoglio?')) return;
   state.investments = state.investments.filter(a => a.id !== id);
+  state.autoInvestments = state.autoInvestments.filter(p => p.assetId !== id);
   persistState();
   renderAll();
   showToast('Asset rimosso');
@@ -836,8 +1416,184 @@ window.refreshMarketPrices = function() {
   });
   persistState();
   renderAll();
-  showToast('📈 Quotazioni aggiornate da Google Finance!');
+  showToast('Quotazioni aggiornate');
 };
+
+// AUTOMATIC MONTHLY INVESTMENTS (PAC)
+window.openAutoInvestModal = function(editId = null) {
+  if (!state.isPro && state.freeInvestmentUsed) {
+    openPremiumModal();
+    return;
+  }
+  if (state.investments.length === 0) {
+    showToast('Aggiungi prima almeno uno strumento in portafoglio');
+    return;
+  }
+  const assetSel = document.getElementById('autoInvAssetSelect');
+  assetSel.innerHTML = state.investments.map(a => `<option value="${a.id}">${a.name} (${a.ticker})</option>`).join('');
+  populateAccountSelect('autoInvAccountSelect', state.accountRouting.investments || state.accounts[0]?.id);
+
+  if (editId) {
+    const rule = state.autoInvestments.find(p => p.id === editId);
+    if (rule) {
+      document.getElementById('editAutoInvId').value = rule.id;
+      document.getElementById('autoInvModalTitle').innerText = 'Modifica Piano Automatico';
+      assetSel.value = rule.assetId;
+      document.getElementById('autoInvAmount').value = rule.amount;
+      document.getElementById('autoInvDay').value = rule.dayOfMonth;
+      document.getElementById('autoInvAccountSelect').value = rule.accountId;
+    }
+  } else {
+    document.getElementById('editAutoInvId').value = '';
+    document.getElementById('autoInvModalTitle').innerText = 'Nuovo Investimento Automatico';
+    document.getElementById('autoInvAmount').value = '150';
+    document.getElementById('autoInvDay').value = '1';
+  }
+  openOverlay('autoInvestModal');
+};
+window.closeAutoInvestModal = function() { closeOverlay('autoInvestModal'); };
+
+window.saveAutoInvestFromModal = function() {
+  const editId = document.getElementById('editAutoInvId').value;
+  const assetId = parseInt(document.getElementById('autoInvAssetSelect').value, 10);
+  const amount = parseFloat(document.getElementById('autoInvAmount').value);
+  const dayOfMonth = Math.min(28, Math.max(1, parseInt(document.getElementById('autoInvDay').value, 10) || 1));
+  const accountId = document.getElementById('autoInvAccountSelect').value;
+
+  if (!assetId || !amount || amount <= 0) {
+    showToast('Inserisci un importo valido');
+    return;
+  }
+
+  if (editId) {
+    const idx = state.autoInvestments.findIndex(p => String(p.id) === String(editId));
+    if (idx !== -1) state.autoInvestments[idx] = { ...state.autoInvestments[idx], assetId, amount, dayOfMonth, accountId };
+    showToast('Piano automatico aggiornato');
+  } else {
+    state.autoInvestments.push({
+      id: Date.now(),
+      assetId,
+      amount,
+      dayOfMonth,
+      accountId,
+      active: true,
+      lastExecutedMonth: ''
+    });
+    showToast(`PAC automatico da ${amount} €/mese attivato`);
+  }
+
+  consumeFreeInvestmentAction();
+  persistState();
+  closeAutoInvestModal();
+  renderAll();
+};
+
+window.toggleAutoInvestActive = function(id) {
+  const rule = state.autoInvestments.find(p => p.id === id);
+  if (!rule) return;
+  rule.active = !rule.active;
+  persistState();
+  renderAutoInvestments();
+  showToast(rule.active ? 'Piano PAC riattivato' : 'Piano PAC in pausa');
+};
+
+window.deleteAutoInvest = function(id) {
+  if (!confirm('Eliminare questo piano di investimento automatico?')) return;
+  state.autoInvestments = state.autoInvestments.filter(p => p.id !== id);
+  persistState();
+  renderAutoInvestments();
+  showToast('Piano automatico eliminato');
+};
+
+window.executeAutoInvestNow = function(id, silent = false) {
+  const rule = state.autoInvestments.find(p => p.id === id);
+  if (!rule) return;
+  const asset = state.investments.find(a => a.id === rule.assetId);
+  if (!asset) return;
+
+  const addedQty = rule.amount / Math.max(0.01, asset.currentPrice);
+  const oldCost = asset.quantity * asset.buyPrice;
+  const newQty = asset.quantity + addedQty;
+  asset.buyPrice = parseFloat(((oldCost + rule.amount) / newQty).toFixed(4));
+  asset.quantity = parseFloat(newQty.toFixed(4));
+  rule.lastExecutedMonth = getMonthKeyFromDate(new Date());
+
+  // Record outflow on the linked investment account
+  state.transactions.unshift({
+    id: Date.now() + Math.floor(Math.random() * 1000),
+    type: 'expense',
+    amount: rule.amount,
+    category: 'Investimenti',
+    note: `PAC Automatico • ${asset.ticker}`,
+    date: todayISO(),
+    recurring: false,
+    accountId: rule.accountId || state.accountRouting.investments || state.accounts[0]?.id
+  });
+
+  persistState();
+  if (!silent) {
+    renderAll();
+    showToast(`Eseguito PAC: +${formatEUR(rule.amount)} su ${asset.ticker}`);
+  }
+};
+
+function checkDueAutoInvestments() {
+  const now = new Date();
+  const curKey = getMonthKeyFromDate(now);
+  let executedCount = 0;
+  state.autoInvestments.forEach(rule => {
+    if (rule.active && now.getDate() >= rule.dayOfMonth && rule.lastExecutedMonth !== curKey) {
+      executeAutoInvestNow(rule.id, true);
+      executedCount++;
+    }
+  });
+  if (executedCount > 0) {
+    showToast(`${executedCount} investimento/i automatici PAC eseguiti questo mese`);
+  }
+}
+
+function renderAutoInvestments() {
+  const listEl = document.getElementById('autoInvestmentsList');
+  const subEl = document.getElementById('autoInvSummarySub');
+  if (!listEl) return;
+
+  const activeTotal = state.autoInvestments.filter(p => p.active).reduce((s, p) => s + (p.amount || 0), 0);
+  if (subEl) {
+    subEl.innerText = activeTotal > 0
+      ? `${formatEUR(activeTotal)} / mese programmati automaticamente`
+      : 'Programma versamenti mensili automatici';
+  }
+
+  if (state.autoInvestments.length === 0) {
+    listEl.innerHTML = '<div class="p-4 rounded-2xl bg-[#0D0F14] border border-white/[0.05] text-center text-xs text-[#717A8C]">Nessun investimento automatico configurato.</div>';
+    return;
+  }
+
+  const curKey = getMonthKeyFromDate(new Date());
+  listEl.innerHTML = state.autoInvestments.map(rule => {
+    const asset = state.investments.find(a => a.id === rule.assetId);
+    const acc = getAccountById(rule.accountId);
+    const executedThisMonth = rule.lastExecutedMonth === curKey;
+    return `
+      <div class="p-3 rounded-2xl bg-[#0D0F14] border border-white/[0.06] flex items-center justify-between gap-2 ${rule.active ? '' : 'opacity-60'}">
+        <div onclick="openAutoInvestModal(${rule.id})" class="min-w-0 flex-1 cursor-pointer">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-semibold text-white truncate">${asset ? asset.name : 'Asset rimosso'}</span>
+          </div>
+          <span class="text-[10px] text-[#717A8C] block mt-0.5">
+            Ogni ${rule.dayOfMonth} del mese · ${acc.name} · ${executedThisMonth ? '<span class="text-emerald-400">Eseguito</span>' : 'In programma'}
+          </span>
+        </div>
+        <div class="flex items-center gap-1.5 flex-shrink-0">
+          <span class="text-xs font-bold text-emerald-400 num privacy-blur mr-1">${formatEUR(rule.amount)}</span>
+          <button onclick="executeAutoInvestNow(${rule.id})" title="Esegui versamento ora" class="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-[10px] font-semibold transition">Esegui</button>
+          <button onclick="toggleAutoInvestActive(${rule.id})" class="px-2 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-[#A1A8B6] text-[10px] font-medium transition">${rule.active ? 'Pausa' : 'Attiva'}</button>
+          <button onclick="deleteAutoInvest(${rule.id})" class="p-1 text-[#717A8C] hover:text-rose-400 text-xs">✕</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
 
 window.renderPacSimulator = function() {
   if (!window.AIPlanner) return;
@@ -864,7 +1620,6 @@ window.renderPacSimulator = function() {
   document.getElementById('pacTotalGain').innerText = `+${proj.totalGain.toLocaleString('it-IT')} €`;
   document.getElementById('pacMultiplierBadge').innerText = `${proj.multiplier.toFixed(1)}x`;
 
-  // Render crisp SVG bar/area chart
   const svg = document.getElementById('pacChartSvg');
   const W = 320, H = 120, padL = 8, padR = 8, padT = 10, padB = 18;
   const maxVal = Math.max(1, proj.finalBalance);
@@ -876,7 +1631,6 @@ window.renderPacSimulator = function() {
     const y = H - padB - ((p.balance / maxVal) * (H - padT - padB));
     return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
   }).join(' ');
-
   const balanceArea = `${balancePath} L ${(padL + (pts.length - 1) * stepX).toFixed(1)} ${H - padB} L ${padL} ${H - padB} Z`;
 
   const contribPath = pts.map((p, i) => {
@@ -884,73 +1638,71 @@ window.renderPacSimulator = function() {
     const y = H - padB - ((p.contributed / maxVal) * (H - padT - padB));
     return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
   }).join(' ');
-
   const contribArea = `${contribPath} L ${(padL + (pts.length - 1) * stepX).toFixed(1)} ${H - padB} L ${padL} ${H - padB} Z`;
 
   svg.innerHTML = `
     <defs>
       <linearGradient id="pacGradBal" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#10b981" stop-opacity="0.45"/>
-        <stop offset="100%" stop-color="#10b981" stop-opacity="0.02"/>
+        <stop offset="0%" stop-color="#10b981" stop-opacity="0.32"/>
+        <stop offset="100%" stop-color="#10b981" stop-opacity="0.01"/>
       </linearGradient>
       <linearGradient id="pacGradCon" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#6366f1" stop-opacity="0.4"/>
-        <stop offset="100%" stop-color="#6366f1" stop-opacity="0.04"/>
+        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.02"/>
       </linearGradient>
     </defs>
     <path d="${balanceArea}" fill="url(#pacGradBal)"/>
     <path d="${contribArea}" fill="url(#pacGradCon)"/>
-    <path d="${balancePath}" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round"/>
-    <path d="${contribPath}" fill="none" stroke="#6366f1" stroke-width="2" stroke-dasharray="4 3"/>
-    <text x="${padL}" y="${H - 3}" fill="#94a3b8" font-size="9">Oggi</text>
-    <text x="${W - padR}" y="${H - 3}" text-anchor="end" fill="#10b981" font-size="9" font-weight="700">+${years} anni</text>
+    <path d="${balancePath}" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="${contribPath}" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="4 3"/>
+    <text x="${padL}" y="${H - 3}" fill="#717A8C" font-size="9">Oggi</text>
+    <text x="${W - padR}" y="${H - 3}" text-anchor="end" fill="#10b981" font-size="9" font-weight="600">+${years} anni</text>
   `;
 };
 
 // ==========================================================
-// SAVINGS GOALS & SINKING FUNDS
+// SAVINGS GOALS
 // ==========================================================
 window.toggleDeductGoals = function() {
   state.deductGoalsFromSafe = document.getElementById('deductGoalsToggle').checked;
   persistState();
   renderSummaryMetrics();
-  showToast(state.deductGoalsFromSafe ? '🛡️ Obiettivi protetti nel Safe-to-Spend' : 'Quota obiettivi non detratta');
+  showToast(state.deductGoalsFromSafe ? 'Quota obiettivi protetta nel Safe-to-Spend' : 'Quota obiettivi non detratta');
 };
 
 window.openGoalModal = function() {
   if (!state.isPro && state.goals.length >= 1) {
-    showToast('👑 Nel piano Free puoi creare 1 obiettivo attivo');
+    showToast('Nel piano Free puoi avere 1 obiettivo attivo');
     openPremiumModal();
     return;
   }
   document.getElementById('editGoalId').value = '';
-  document.getElementById('goalModalTitle').innerText = '🎯 Nuovo Obiettivo / Salvadanaio';
+  document.getElementById('goalModalTitle').innerText = 'Nuovo Obiettivo di Risparmio';
   document.getElementById('goalIcon').value = '✈️';
   document.getElementById('goalName').value = '';
   document.getElementById('goalTarget').value = '';
   document.getElementById('goalCurrent').value = '0';
   document.getElementById('goalMonthly').value = '100';
   document.getElementById('goalDeadline').value = '';
-  document.getElementById('goalModal').classList.remove('hidden');
+  populateAccountSelect('goalAccountSelect', state.accountRouting.savings || state.accounts[0]?.id);
+  openOverlay('goalModal');
 };
 
 window.openEditGoalModal = function(id) {
   const g = state.goals.find(x => x.id === id);
   if (!g) return;
   document.getElementById('editGoalId').value = g.id;
-  document.getElementById('goalModalTitle').innerText = '✏️ Modifica Obiettivo';
+  document.getElementById('goalModalTitle').innerText = 'Modifica Obiettivo';
   document.getElementById('goalIcon').value = g.icon || '🎯';
   document.getElementById('goalName').value = g.name;
   document.getElementById('goalTarget').value = g.target;
   document.getElementById('goalCurrent').value = g.current;
   document.getElementById('goalMonthly').value = g.monthly;
   document.getElementById('goalDeadline').value = g.deadline || '';
-  document.getElementById('goalModal').classList.remove('hidden');
+  populateAccountSelect('goalAccountSelect', g.accountId || state.accountRouting.savings || state.accounts[0]?.id);
+  openOverlay('goalModal');
 };
-
-window.closeGoalModal = function() {
-  document.getElementById('goalModal').classList.add('hidden');
-};
+window.closeGoalModal = function() { closeOverlay('goalModal'); };
 
 window.saveGoalFromModal = function() {
   const editId = document.getElementById('editGoalId').value;
@@ -960,6 +1712,7 @@ window.saveGoalFromModal = function() {
   const current = parseFloat(document.getElementById('goalCurrent').value) || 0;
   const monthly = parseFloat(document.getElementById('goalMonthly').value) || 0;
   const deadline = document.getElementById('goalDeadline').value;
+  const accountId = document.getElementById('goalAccountSelect').value || state.accountRouting.savings;
 
   if (!name || !target || target <= 0) {
     showToast('Inserisci nome e target validi');
@@ -968,11 +1721,11 @@ window.saveGoalFromModal = function() {
 
   if (editId) {
     const idx = state.goals.findIndex(g => String(g.id) === String(editId));
-    if (idx !== -1) state.goals[idx] = { ...state.goals[idx], icon, name, target, current, monthly, deadline };
-    showToast('Obiettivo aggiornato!');
+    if (idx !== -1) state.goals[idx] = { ...state.goals[idx], icon, name, target, current, monthly, deadline, accountId };
+    showToast('Obiettivo aggiornato');
   } else {
-    state.goals.push({ id: Date.now(), icon, name, target, current, monthly, deadline });
-    showToast(`🎯 Obiettivo "${name}" creato!`);
+    state.goals.push({ id: Date.now(), icon, name, target, current, monthly, deadline, accountId });
+    showToast(`Obiettivo "${name}" creato`);
   }
 
   persistState();
@@ -987,7 +1740,7 @@ window.depositToGoal = function(id) {
   g.current = Math.min(g.target, g.current + addAmt);
   persistState();
   renderAll();
-  showToast(`💰 +${addAmt.toFixed(0)} € versati in "${g.name}"!`);
+  showToast(`+${addAmt.toFixed(0)} € accantonati in "${g.name}"`);
 };
 
 window.deleteGoal = function(id) {
@@ -1002,26 +1755,26 @@ window.deleteGoal = function(id) {
 // CATEGORY MANAGER
 // ==========================================================
 window.openCategoryManager = function() {
-  document.getElementById('categoryManagerModal').classList.remove('hidden');
+  openOverlay('categoryManagerModal');
   renderCategoryManagerList();
 };
 window.closeCategoryManager = function() {
-  document.getElementById('categoryManagerModal').classList.add('hidden');
+  closeOverlay('categoryManagerModal');
   renderAll();
 };
 window.setCatMgrTab = function(type) {
   state.catMgrActiveTab = type;
-  document.getElementById('catMgrTabExpense').className = type === 'expense' ? 'py-2 rounded-lg text-xs font-bold bg-rose-500 text-white' : 'py-2 rounded-lg text-xs font-bold text-slate-400';
-  document.getElementById('catMgrTabIncome').className = type === 'income' ? 'py-2 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950' : 'py-2 rounded-lg text-xs font-bold text-slate-400';
+  document.getElementById('catMgrTabExpense').className = type === 'expense' ? 'py-2 rounded-lg text-xs font-bold bg-rose-500 text-white' : 'py-2 rounded-lg text-xs font-semibold text-[#8A92A3]';
+  document.getElementById('catMgrTabIncome').className = type === 'income' ? 'py-2 rounded-lg text-xs font-bold bg-emerald-500 text-[#07140E]' : 'py-2 rounded-lg text-xs font-semibold text-[#8A92A3]';
   renderCategoryManagerList();
 };
 
 function renderCategoryManagerList() {
   const list = state.categories[state.catMgrActiveTab] || [];
   document.getElementById('catMgrList').innerHTML = list.map(c => `
-    <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-      <span class="text-xs font-semibold text-white">${c.icon} ${c.name}</span>
-      <button onclick="deleteCategory('${c.name.replace(/'/g, "\\'")}')" class="text-[11px] text-rose-400 hover:text-rose-300 font-semibold">Elimina</button>
+    <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#0D0F14] border border-white/[0.06]">
+      <span class="text-xs font-medium text-white">${c.icon} ${c.name}</span>
+      <button onclick="deleteCategory('${c.name.replace(/'/g, "\\'")}')" class="text-[11px] text-rose-400 hover:text-rose-300 font-medium">Elimina</button>
     </div>
   `).join('');
 }
@@ -1031,8 +1784,8 @@ window.saveCategoryFromForm = function() {
   const icon = document.getElementById('catFormIcon').value.trim() || '🏷️';
   if (!name) return;
   const totalCats = state.categories.expense.length + state.categories.income.length;
-  if (!state.isPro && totalCats >= 12) {
-    showToast('👑 Categorie illimitate disponibili con Pro');
+  if (!state.isPro && totalCats >= 14) {
+    showToast('Categorie illimitate disponibili con Pro');
     openPremiumModal();
     return;
   }
@@ -1041,7 +1794,7 @@ window.saveCategoryFromForm = function() {
   persistState();
   renderCategoryManagerList();
   renderAll();
-  showToast('Categoria aggiunta!');
+  showToast('Categoria aggiunta');
 };
 
 window.deleteCategory = function(catName) {
@@ -1052,98 +1805,361 @@ window.deleteCategory = function(catName) {
 };
 
 // ==========================================================
-// AI COACH & MONTHLY WRAPPED
+// CLICKABLE INSIGHT DETAIL MODAL
 // ==========================================================
+window._lastInsights = [];
+window._activeInsight = null;
+
+window.openInsightDetail = function(idx) {
+  const ins = window._lastInsights[idx];
+  if (!ins) return;
+  window._activeInsight = ins;
+
+  const badgeEl = document.getElementById('insightDetailBadge');
+  badgeEl.innerText = ins.badge || 'Consiglio';
+  const badgeColors = {
+    positive: 'bg-emerald-500/15 text-emerald-400',
+    warning: 'bg-amber-500/15 text-amber-300',
+    danger: 'bg-rose-500/15 text-rose-400',
+    tip: 'bg-sky-500/15 text-sky-400',
+    info: 'bg-white/[0.08] text-[#D0D5DD]'
+  };
+  badgeEl.className = `inline-block text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded mb-1.5 ${badgeColors[ins.type] || badgeColors.info}`;
+
+  document.getElementById('insightDetailTitle').innerText = ins.title;
+  document.getElementById('insightDetailBody').innerText = ins.details || ins.text;
+
+  const impactBox = document.getElementById('insightDetailImpactBox');
+  if (ins.impactMonthly > 0) {
+    impactBox.classList.remove('hidden');
+    document.getElementById('insightDetailImpactLabel').innerText = ins.impactLabel || 'Impatto mensile';
+    document.getElementById('insightDetailImpactMonthly').innerText = `${ins.impactMonthly.toLocaleString('it-IT')} € / mese`;
+    document.getElementById('insightDetailImpactAnnual').innerText = `${(ins.impactAnnual || ins.impactMonthly * 12).toLocaleString('it-IT')} € / anno`;
+  } else {
+    impactBox.classList.add('hidden');
+  }
+
+  const stepsEl = document.getElementById('insightDetailSteps');
+  stepsEl.innerHTML = (ins.steps || []).map((s, i) => `
+    <li class="flex items-start gap-2.5 text-xs text-[#D0D5DD] bg-[#0D0F14] p-2.5 rounded-xl border border-white/[0.05]">
+      <span class="w-5 h-5 rounded-md bg-emerald-500/15 text-emerald-400 font-bold text-[10px] flex items-center justify-center flex-shrink-0 mt-0.5">${i + 1}</span>
+      <span class="leading-relaxed">${s}</span>
+    </li>
+  `).join('');
+
+  const catBtn = document.getElementById('insightFilterCatBtn');
+  if (ins.relatedCategory) {
+    catBtn.classList.remove('hidden');
+    catBtn.innerText = `Filtra "${ins.relatedCategory}"`;
+  } else {
+    catBtn.classList.add('hidden');
+  }
+
+  openOverlay('insightDetailModal');
+};
+
+window.closeInsightDetailModal = function() { closeOverlay('insightDetailModal'); };
+
+window.jumpToInsightCategory = function() {
+  const cat = window._activeInsight?.relatedCategory;
+  closeInsightDetailModal();
+  if (!cat) return;
+  state.txCategoryFilterOpen = true;
+  state.txSelectedCategories = [cat];
+  switchTab('transactions');
+  renderTxCategoryFilterUI();
+  renderTransactionList();
+};
+
+window.askCoachFromInsight = function() {
+  const q = window._activeInsight?.promptQuestion || window._activeInsight?.title;
+  closeInsightDetailModal();
+  if (!q) return;
+  document.getElementById('coachSection')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  askQuickAi(q);
+};
+
+// ==========================================================
+// AI COACH CHAT & VOICE (WEB SPEECH API + TTS)
+// ==========================================================
+let speechRecognition = null;
+let isListeningVoice = false;
+
+function updateCoachVoiceUI() {
+  const iconOn = document.getElementById('ttsIconOn');
+  const iconOff = document.getElementById('ttsIconOff');
+  const label = document.getElementById('ttsToggleLabel');
+  if (iconOn && iconOff) {
+    iconOn.classList.toggle('hidden', !state.coachVoiceReply);
+    iconOff.classList.toggle('hidden', state.coachVoiceReply);
+  }
+  if (label) label.innerText = state.coachVoiceReply ? 'Voce ON' : 'Voce';
+}
+
+window.toggleCoachVoiceReply = function() {
+  state.coachVoiceReply = !state.coachVoiceReply;
+  if (!state.coachVoiceReply && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  persistState();
+  updateCoachVoiceUI();
+  showToast(state.coachVoiceReply ? 'Risposte vocali attivate' : 'Risposte vocali disattivate');
+};
+
+window.speakCoachText = function(text) {
+  if (!('speechSynthesis' in window)) {
+    showToast('Sintesi vocale non supportata su questo browser');
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const clean = (text || '').replace(/[*_#`]/g, '');
+  const utter = new SpeechSynthesisUtterance(clean);
+  utter.lang = 'it-IT';
+  utter.rate = 1.03;
+  window.speechSynthesis.speak(utter);
+};
+
+window.toggleVoiceRecognition = function() {
+  if (isListeningVoice) {
+    stopVoiceRecognition();
+    return;
+  }
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    showToast('Riconoscimento vocale non supportato su questo browser (prova Chrome o Safari)');
+    return;
+  }
+
+  try {
+    speechRecognition = new SpeechRec();
+    speechRecognition.lang = 'it-IT';
+    speechRecognition.interimResults = true;
+    speechRecognition.continuous = false;
+
+    const statusBar = document.getElementById('voiceStatusBar');
+    const statusText = document.getElementById('voiceStatusText');
+    const micBtn = document.getElementById('voiceMicBtn');
+    const input = document.getElementById('aiChatInput');
+
+    speechRecognition.onstart = () => {
+      isListeningVoice = true;
+      statusBar?.classList.remove('hidden');
+      if (statusText) statusText.innerText = 'In ascolto... parla ora';
+      if (micBtn) micBtn.className = 'p-2.5 rounded-xl bg-rose-500/20 text-rose-400 border border-rose-500/40 transition flex-shrink-0';
+    };
+
+    speechRecognition.onresult = (event) => {
+      let transcript = '';
+      let isFinal = false;
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        transcript += event.results[i][0].transcript;
+        if (event.results[i].isFinal) isFinal = true;
+      }
+      if (input) input.value = transcript.trim();
+      if (statusText && transcript) statusText.innerText = `"${transcript.trim()}"`;
+      if (isFinal && transcript.trim()) {
+        stopVoiceRecognition();
+        submitAiChat(true);
+      }
+    };
+
+    speechRecognition.onerror = (event) => {
+      stopVoiceRecognition();
+      if (event.error === 'not-allowed') showToast('Consenti l\'accesso al microfono per parlare con il Coach');
+      else showToast('Nessuna voce rilevata, riprova');
+    };
+
+    speechRecognition.onend = () => {
+      stopVoiceRecognition();
+    };
+
+    speechRecognition.start();
+  } catch (err) {
+    stopVoiceRecognition();
+    showToast('Impossibile avviare il microfono');
+  }
+};
+
+window.stopVoiceRecognition = function() {
+  isListeningVoice = false;
+  if (speechRecognition) {
+    try { speechRecognition.stop(); } catch (_) {}
+    speechRecognition = null;
+  }
+  document.getElementById('voiceStatusBar')?.classList.add('hidden');
+  const micBtn = document.getElementById('voiceMicBtn');
+  if (micBtn) micBtn.className = 'p-2.5 rounded-xl bg-[#181B23] hover:bg-[#1F2430] text-[#D0D5DD] hover:text-white border border-white/[0.09] transition flex-shrink-0';
+};
+
+function appendChatBubble(role, text, source = '') {
+  const thread = document.getElementById('aiChatThread');
+  if (!thread) return null;
+  const wrapper = document.createElement('div');
+  if (role === 'user') {
+    wrapper.className = 'flex justify-end';
+    wrapper.innerHTML = `
+      <div class="bg-emerald-500/15 border border-emerald-500/25 text-white rounded-2xl rounded-tr-md px-3.5 py-2.5 max-w-[85%]">
+        <p class="text-xs leading-relaxed">${text.replace(/</g, '&lt;')}</p>
+      </div>
+    `;
+  } else {
+    const safeSpeak = text.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, ' ');
+    wrapper.className = 'flex items-start gap-2.5';
+    wrapper.innerHTML = `
+      <div class="w-6 h-6 rounded-lg bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-[10px] font-bold text-emerald-400 flex-shrink-0 mt-0.5">AI</div>
+      <div class="bg-[#161922] border border-white/[0.06] rounded-2xl rounded-tl-md px-3.5 py-2.5 max-w-[88%] space-y-1.5">
+        <p class="text-xs text-[#E4E7EC] leading-relaxed">${text.replace(/</g, '&lt;')}</p>
+        ${source ? `
+          <div class="flex items-center justify-between gap-3 pt-1 border-t border-white/[0.04]">
+            <span class="text-[10px] text-[#717A8C]">${source}</span>
+            <button onclick="speakCoachText('${safeSpeak}')" class="text-[10px] text-emerald-400 hover:text-emerald-300 font-medium">Ascolta</button>
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+  thread.appendChild(wrapper);
+  thread.scrollTop = thread.scrollHeight;
+  return wrapper;
+}
+
 window.askQuickAi = function(prompt) {
   document.getElementById('aiChatInput').value = prompt;
   submitAiChat();
 };
 
-window.submitAiChat = async function() {
+window.submitAiChat = async function(fromVoice = false) {
   const input = document.getElementById('aiChatInput');
-  const out = document.getElementById('aiChatOutput');
   const q = input.value.trim();
   if (!q) return;
 
+  appendChatBubble('user', q);
+  input.value = '';
+
   if (!state.isPro) {
-    out.innerHTML = `<span class="text-amber-300 font-bold">👑 Funzione SpeseSmart PRO:</span> <span class="text-slate-300">Attiva la demo Pro per chattare con l'Agente AI personalizzato.</span> <button onclick="openPremiumModal()" class="underline text-amber-400 font-bold ml-1">Scopri Pro</button>`;
+    appendChatBubble('assistant', 'Il Consulente completo (testo e voce) è incluso in SpeseSmart Pro. Puoi attivare la modalità Demo Pro dalle Impostazioni per provarlo subito.', 'Piano Free');
     return;
   }
 
-  out.innerHTML = '<span class="text-violet-300 animate-pulse">✨ L\'AI Coach sta analizzando il tuo budget...</span>';
-  input.value = '';
+  const loadingBubble = appendChatBubble('assistant', 'Analisi del tuo mese in corso...');
+  const meta = getSelectedMonthMeta();
+  const monthTxs = getTransactionsForMonth(meta.key);
+  const res = await window.AIPlanner.answerFinancialQuestion(q, state, monthTxs, meta);
 
-  const res = await window.AIPlanner.answerFinancialQuestion(q, state);
-  out.innerHTML = `
-    <p class="text-slate-100 leading-relaxed">${res.text}</p>
-    <span class="block text-[9px] text-slate-500 mt-1.5 font-semibold">Fonte: ${res.source}</span>
-  `;
+  if (loadingBubble) loadingBubble.remove();
+  appendChatBubble('assistant', res.text, res.source);
+
+  if (state.coachVoiceReply || fromVoice) {
+    speakCoachText(res.text);
+  }
 };
 
 window.copyMonthlyWrapped = function() {
   if (!window.AIPlanner) return;
-  const { score, grade, wrapped } = window.AIPlanner.computeHealthyBudgetScore(state);
-  const monthLabel = document.getElementById('currentMonthLabel')?.innerText || 'Questo mese';
-  const summary = `✨ SpeseSmart Wrapped — ${monthLabel}\n🏆 Healthy Budget Score: ${score}/100 (${grade})\n💰 Tasso di risparmio: ${wrapped.savingsRate.toFixed(1)}%\n📊 Categoria Top: ${wrapped.topCategory}\n🛡️ Tracciato in 100% Privacy su Google Drive`;
-  navigator.clipboard.writeText(summary).then(() => showToast('📋 Riepilogo Wrapped copiato (senza cifre sensibili)!'));
+  const meta = getSelectedMonthMeta();
+  const monthTxs = getTransactionsForMonth(meta.key);
+  const { score, grade, wrapped } = window.AIPlanner.computeHealthyBudgetScore(state, monthTxs, meta);
+  const summary = `SpeseSmart — Riepilogo ${meta.label}\nHealthy Budget Score: ${score}/100 (${grade})\nTasso di risparmio: ${wrapped.savingsRate.toFixed(1)}%\nCategoria principale: ${wrapped.topCategory}`;
+  navigator.clipboard.writeText(summary).then(() => showToast('Riepilogo copiato negli appunti'));
 };
 
 // ==========================================================
-// MASTER RENDERING PIPELINE
+// MASTER RENDERING PIPELINE (MONTH-AWARE!)
 // ==========================================================
 function renderAll() {
+  updateCurrentMonthSnapshot();
   renderSummaryMetrics();
+  renderHomeAccountsStrip();
   renderQuickAddButtons();
   renderHomeRecentList();
   renderAiCoachAndWrapped();
   renderChart();
+  renderTxCategoryFilterUI();
   renderTransactionList();
   renderInvestments();
+  renderAutoInvestments();
+  updateInvestmentFreeGates();
   renderGoals();
   renderRecurringList();
 }
 
 function renderSummaryMetrics() {
+  const meta = getSelectedMonthMeta();
+  const monthTxs = getTransactionsForMonth(meta.key);
+
   let income = 0, expense = 0;
-  state.transactions.forEach(t => {
+  monthTxs.forEach(t => {
     if (t.type === 'income') income += t.amount;
     else expense += t.amount;
   });
 
   const remainingBalance = income - expense;
-  const totalGoalMonthlyQuota = state.goals.reduce((s, g) => s + (g.monthly || 0), 0);
-  const spendablePool = state.deductGoalsFromSafe ? Math.max(0, remainingBalance - totalGoalMonthlyQuota) : Math.max(0, remainingBalance);
-
-  const today = new Date();
-  const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-  const remainingDays = Math.max(1, daysInMonth - today.getDate() + 1);
-  const safeDaily = spendablePool / remainingDays;
-
+  const snapshot = getSnapshotForSelectedMonth(meta, income, expense);
   const pctRemaining = income > 0 ? Math.max(0, Math.min(100, (remainingBalance / income) * 100)) : 0;
 
+  document.getElementById('heroBalanceLabel').innerText = meta.isPastMonth
+    ? `Saldo Finale • ${meta.label}`
+    : (meta.isFutureMonth ? `Previsione • ${meta.label}` : 'Disponibilità Residua');
+
+  document.getElementById('heroPeriodSub').innerText = meta.isCurrentMonth ? 'questo mese' : meta.label.toLowerCase();
   document.getElementById('totalRemainingAmount').innerText = formatEUR(remainingBalance);
   document.getElementById('budgetProgressBar').style.width = `${pctRemaining}%`;
-  document.getElementById('budgetPercentBadge').innerText = `${pctRemaining.toFixed(1)}% rimasto`;
-  document.getElementById('safeToSpendAmount').innerText = formatEUR(safeDaily);
-  document.getElementById('safeToSpendSubtitle').innerText = state.deductGoalsFromSafe && totalGoalMonthlyQuota > 0
-    ? `Al netto di ${totalGoalMonthlyQuota.toFixed(0)} € obiettivi (${remainingDays} gg rimasti)`
-    : `Diviso per ${remainingDays} giorni rimasti`;
+  document.getElementById('budgetPercentBadge').innerText = meta.isPastMonth
+    ? `Chiusura · ${pctRemaining.toFixed(0)}%`
+    : `${pctRemaining.toFixed(1)}% rimasto`;
+
   document.getElementById('totalIncome').innerText = `+${formatEUR(income)}`;
   document.getElementById('totalExpense').innerText = `-${formatEUR(expense)}`;
 
-  // Home Top Goal Glance
-  if (state.goals.length > 0) {
-    const g = state.goals[0];
-    const pct = Math.min(100, (g.current / Math.max(1, g.target)) * 100);
-    document.getElementById('homeTopGoalName').innerText = `${g.icon} ${g.name}`;
-    document.getElementById('homeTopGoalAmount').innerText = `${g.current.toLocaleString('it-IT')} / ${g.target.toLocaleString('it-IT')} €`;
-    document.getElementById('homeTopGoalBar').style.width = `${pct}%`;
+  // Switch between Safe-to-Spend (Current) and Historical Snapshot (Past Month)
+  const currentStrip = document.getElementById('heroCurrentStrip');
+  const pastStrip = document.getElementById('heroPastStrip');
+
+  if (meta.isPastMonth) {
+    currentStrip.classList.add('hidden');
+    pastStrip.classList.remove('hidden');
+    document.getElementById('pastSnapshotMonthTag').innerText = meta.label;
+    document.getElementById('pastClosingBalance').innerText = formatEUR(snapshot.closingBalance);
+    document.getElementById('pastPortfolioVal').innerText = formatEUR(snapshot.portfolioValue);
+    document.getElementById('pastGoalsVal').innerText = formatEUR(snapshot.goalsTotalSaved);
+  } else {
+    currentStrip.classList.remove('hidden');
+    pastStrip.classList.add('hidden');
+
+    const totalGoalMonthlyQuota = state.goals.reduce((s, g) => s + (g.monthly || 0), 0);
+    const spendablePool = state.deductGoalsFromSafe ? Math.max(0, remainingBalance - totalGoalMonthlyQuota) : Math.max(0, remainingBalance);
+    const today = new Date();
+    const daysInMonth = new Date(meta.year, meta.month + 1, 0).getDate();
+    const remainingDays = meta.isCurrentMonth ? Math.max(1, daysInMonth - today.getDate() + 1) : daysInMonth;
+    const safeDaily = spendablePool / remainingDays;
+
+    document.getElementById('safeToSpendAmount').innerText = formatEUR(safeDaily);
+    document.getElementById('safeToSpendSubtitle').innerText = state.deductGoalsFromSafe && totalGoalMonthlyQuota > 0
+      ? `Al netto di ${totalGoalMonthlyQuota.toFixed(0)} € obiettivi (${remainingDays} gg rimasti)`
+      : `Diviso per ${remainingDays} giorni rimasti`;
   }
+
+  // Update Home Glance Cards for Current vs Past Month
+  const portfolioLabelEl = document.getElementById('homePortfolioLabel');
+  if (portfolioLabelEl) portfolioLabelEl.innerText = meta.isPastMonth ? `Investimenti (${monthNames[meta.month].slice(0, 3)})` : 'Investimenti';
+  if (meta.isPastMonth) {
+    document.getElementById('homePortfolioVal').innerText = formatEUR(snapshot.portfolioValue);
+    document.getElementById('homePortfolioPL').innerText = `Valore a fine ${monthNames[meta.month]}`;
+  }
+
+  const totalTarget = state.goals.reduce((s, g) => s + (g.target || 0), 0);
+  const goalPct = totalTarget > 0 ? Math.min(100, (snapshot.goalsTotalSaved / totalTarget) * 100) : 0;
+  document.getElementById('homeTopGoalName').innerText = meta.isPastMonth
+    ? `Obiettivi (${monthNames[meta.month].slice(0, 3)})`
+    : 'Obiettivi Totali';
+  document.getElementById('homeTopGoalAmount').innerText = formatEUR(snapshot.goalsTotalSaved);
+  document.getElementById('homeTopGoalBar').style.width = `${goalPct}%`;
 }
 
 function renderAiCoachAndWrapped() {
   if (!window.AIPlanner) return;
-  const data = window.AIPlanner.computeHealthyBudgetScore(state);
+  const meta = getSelectedMonthMeta();
+  const monthTxs = getTransactionsForMonth(meta.key);
+  const data = window.AIPlanner.computeHealthyBudgetScore(state, monthTxs, meta);
+  window._lastInsights = data.insights || [];
 
   // Home Banner
   const homeRing = document.getElementById('homeScoreRing');
@@ -1156,11 +2172,12 @@ function renderAiCoachAndWrapped() {
     homeRing.style.stroke = data.color;
     homeNum.innerText = data.score;
     homeGrade.innerText = data.grade;
-    homeGrade.className = `text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${data.badgeClass}`;
-    if (data.insights[0]) homeTeaser.innerText = `${data.insights[0].icon} ${data.insights[0].title}`;
+    homeGrade.className = `text-[10px] font-semibold px-1.5 py-0.5 rounded border ${data.badgeClass}`;
+    if (data.insights[0]) homeTeaser.innerText = data.insights[0].title;
+    else homeTeaser.innerText = `Nessun movimento registrato in ${meta.label}`;
   }
 
-  // Main AI Coach Gauge
+  // Main Gauge
   const mainRing = document.getElementById('aiMainScoreRing');
   if (mainRing) {
     const circ = 263.9;
@@ -1169,7 +2186,7 @@ function renderAiCoachAndWrapped() {
     document.getElementById('aiMainScoreValue').innerText = data.score;
     const badge = document.getElementById('aiScoreGradeBadge');
     badge.innerText = data.grade;
-    badge.className = `px-2.5 py-1 rounded-full text-xs font-bold border ${data.badgeClass}`;
+    badge.className = `px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${data.badgeClass}`;
   }
 
   // Pillars
@@ -1181,10 +2198,10 @@ function renderAiCoachAndWrapped() {
       return `
         <div>
           <div class="flex justify-between text-[11px] mb-1">
-            <span class="font-semibold text-slate-200">${p.name}</span>
-            <span class="text-slate-400 font-medium">${p.detail} <strong class="text-white">(${p.score}/${p.max})</strong></span>
+            <span class="font-medium text-[#D0D5DD]">${p.name}</span>
+            <span class="text-[#8A92A3] num">${p.detail} <strong class="text-white">(${p.score}/${p.max})</strong></span>
           </div>
-          <div class="w-full bg-slate-950/80 h-1.5 rounded-full overflow-hidden">
+          <div class="w-full bg-white/[0.06] h-1.5 rounded-full overflow-hidden">
             <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width:${pct}%"></div>
           </div>
         </div>
@@ -1192,29 +2209,48 @@ function renderAiCoachAndWrapped() {
     }).join('');
   }
 
-  // Actionable Insights
+  // Clickable Actionable Insights
   const insightsEl = document.getElementById('aiInsightsList');
   if (insightsEl) {
-    const visibleInsights = state.isPro ? data.insights : data.insights.slice(0, 1);
-    const lockHtml = !state.isPro && data.insights.length > 1
-      ? `<div onclick="openPremiumModal()" class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-center cursor-pointer hover:bg-amber-500/15 transition">
-           <span class="text-xs font-bold text-amber-300 block">👑 Sblocca altri ${data.insights.length - 1} consigli personalizzati AI</span>
-           <span class="text-[10px] text-slate-400">Tocca per provare la modalità SpeseSmart Pro</span>
-         </div>`
-      : '';
+    if (data.insights.length === 0) {
+      insightsEl.innerHTML = `<div class="surface-card rounded-2xl p-5 text-center text-xs text-[#717A8C]">Registra movimenti in ${meta.label} per generare consigli personalizzati.</div>`;
+    } else {
+      const visibleInsights = state.isPro ? data.insights : data.insights.slice(0, 1);
+      const lockHtml = !state.isPro && data.insights.length > 1
+        ? `<div onclick="openPremiumModal()" class="p-3.5 rounded-2xl bg-amber-400/10 border border-amber-400/25 text-center cursor-pointer hover:bg-amber-400/15 transition">
+             <span class="text-xs font-semibold text-amber-300 block">Sblocca altri ${data.insights.length - 1} consigli personalizzati</span>
+             <span class="text-[10px] text-[#8A92A3]">Disponibili con SpeseSmart Pro</span>
+           </div>`
+        : '';
 
-    insightsEl.innerHTML = visibleInsights.map(ins => `
-      <div class="glass-card rounded-2xl p-3.5 flex items-start gap-3">
-        <span class="w-9 h-9 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-base flex-shrink-0">${ins.icon}</span>
-        <div>
-          <h4 class="text-xs font-bold text-white">${ins.title}</h4>
-          <p class="text-[11px] text-slate-300 mt-0.5 leading-relaxed">${ins.text}</p>
-        </div>
-      </div>
-    `).join('') + lockHtml;
+      const dotColors = {
+        positive: 'bg-emerald-400',
+        warning: 'bg-amber-400',
+        danger: 'bg-rose-400',
+        tip: 'bg-sky-400',
+        info: 'bg-[#8A92A3]'
+      };
+
+      insightsEl.innerHTML = visibleInsights.map((ins, idx) => `
+        <button type="button" onclick="openInsightDetail(${idx})" class="w-full text-left surface-card hover:border-white/[0.16] rounded-2xl p-4 flex items-center justify-between gap-3 transition group active:scale-[0.99]">
+          <div class="flex items-start gap-3 min-w-0">
+            <span class="w-2 h-2 rounded-full ${dotColors[ins.type] || dotColors.info} flex-shrink-0 mt-1.5"></span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 mb-0.5">
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-[#717A8C]">${ins.badge || 'Consiglio'}</span>
+                ${ins.impactMonthly > 0 ? `<span class="text-[10px] font-semibold text-emerald-400 num">~${ins.impactMonthly} €/mese</span>` : ''}
+              </div>
+              <h4 class="text-xs font-semibold text-white group-hover:text-emerald-300 transition">${ins.title}</h4>
+              <p class="text-[11px] text-[#8A92A3] mt-0.5 leading-relaxed line-clamp-2">${ins.text}</p>
+            </div>
+          </div>
+          <svg class="w-4 h-4 text-[#5F6777] group-hover:text-white group-hover:translate-x-0.5 transition flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+        </button>
+      `).join('') + lockHtml;
+    }
   }
 
-  // Monthly Wrapped
+  // Monthly Summary
   const w = data.wrapped;
   const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
   setTxt('wrappedTopCat', w.topCategory);
@@ -1228,20 +2264,33 @@ function renderAiCoachAndWrapped() {
 
 function renderHomeRecentList() {
   const container = document.getElementById('homeRecentList');
+  const heading = document.getElementById('homeRecentHeading');
   if (!container) return;
-  const recent = state.transactions.slice(0, 5);
+
+  const meta = getSelectedMonthMeta();
+  if (heading) heading.innerText = `Movimenti • ${meta.label}`;
+
+  const monthTxs = getTransactionsForMonth(meta.key).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const recent = monthTxs.slice(0, 5);
+
+  if (recent.length === 0) {
+    container.innerHTML = `<div class="surface-card rounded-2xl p-5 text-center text-xs text-[#717A8C]">Nessun movimento registrato in ${meta.label}.</div>`;
+    return;
+  }
+
   container.innerHTML = recent.map(tx => {
-    const meta = getCategoryMeta(tx.category, tx.type);
+    const metaCat = getCategoryMeta(tx.category, tx.type);
+    const acc = getAccountById(tx.accountId);
     return `
-      <div onclick="openEditModal(${tx.id})" class="glass-card hover:border-slate-600 p-3 rounded-2xl flex items-center justify-between cursor-pointer transition">
+      <div onclick="openEditModal(${tx.id})" class="surface-card hover:border-white/[0.15] p-3 rounded-2xl flex items-center justify-between cursor-pointer transition">
         <div class="flex items-center gap-3 min-w-0">
-          <span class="w-9 h-9 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-base flex-shrink-0">${meta.icon}</span>
+          <span class="w-9 h-9 rounded-xl bg-[#0D0F14] border border-white/[0.06] flex items-center justify-center text-base flex-shrink-0">${metaCat.icon}</span>
           <div class="min-w-0">
-            <span class="text-xs font-bold text-white block truncate">${tx.note}</span>
-            <span class="text-[10px] text-slate-400">${tx.category} • ${tx.date}</span>
+            <span class="text-xs font-semibold text-white block truncate">${tx.note}</span>
+            <span class="text-[10px] text-[#717A8C] block truncate">${tx.category} · ${acc.name} · ${tx.date}</span>
           </div>
         </div>
-        <span class="text-xs font-extrabold ${tx.type === 'income' ? 'text-emerald-400' : 'text-rose-400'} privacy-blur flex-shrink-0 ml-2">
+        <span class="text-xs font-bold num ${tx.type === 'income' ? 'text-emerald-400' : 'text-rose-400'} privacy-blur flex-shrink-0 ml-2">
           ${tx.type === 'income' ? '+' : '-'}${formatEUR(tx.amount)}
         </span>
       </div>
@@ -1252,11 +2301,11 @@ function renderHomeRecentList() {
 window.setChartType = function(type) {
   state.activeChartType = type;
   document.getElementById('chartTabExpense').className = type === 'expense'
-    ? 'px-3 py-1 rounded-lg font-semibold bg-rose-500 text-white shadow-sm transition'
-    : 'px-3 py-1 rounded-lg font-semibold text-slate-400 hover:text-white transition';
+    ? 'px-3 py-1 rounded-lg font-semibold bg-white/[0.12] text-white transition'
+    : 'px-3 py-1 rounded-lg font-semibold text-[#717A8C] hover:text-white transition';
   document.getElementById('chartTabIncome').className = type === 'income'
-    ? 'px-3 py-1 rounded-lg font-semibold bg-emerald-500 text-slate-950 shadow-sm transition'
-    : 'px-3 py-1 rounded-lg font-semibold text-slate-400 hover:text-white transition';
+    ? 'px-3 py-1 rounded-lg font-semibold bg-white/[0.12] text-white transition'
+    : 'px-3 py-1 rounded-lg font-semibold text-[#717A8C] hover:text-white transition';
   renderChart();
 };
 
@@ -1265,7 +2314,8 @@ function renderChart() {
   const legend = document.getElementById('categoryLegend');
   if (!svg || !legend) return;
 
-  const txs = state.transactions.filter(t => t.type === state.activeChartType);
+  const meta = getSelectedMonthMeta();
+  const txs = getTransactionsForMonth(meta.key).filter(t => t.type === state.activeChartType);
   const totals = {};
   let sum = 0;
   txs.forEach(t => {
@@ -1278,33 +2328,33 @@ function renderChart() {
 
   const entries = Object.entries(totals).sort((a, b) => b[1] - a[1]);
   if (entries.length === 0) {
-    svg.innerHTML = '<circle cx="50" cy="50" r="38" fill="none" stroke="#1e293b" stroke-width="12"/>';
-    legend.innerHTML = '<p class="text-xs text-slate-500 text-center py-4">Nessun movimento registrato</p>';
+    svg.innerHTML = '<circle cx="50" cy="50" r="38" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="11"/>';
+    legend.innerHTML = `<p class="text-xs text-[#717A8C] text-center py-4">Nessun movimento in ${meta.label}</p>`;
     return;
   }
 
   const circ = 2 * Math.PI * 38;
   let offset = 0;
   svg.innerHTML = entries.map(([cat, val]) => {
-    const meta = getCategoryMeta(cat, state.activeChartType);
+    const metaCat = getCategoryMeta(cat, state.activeChartType);
     const pct = val / sum;
     const dash = pct * circ;
-    const el = `<circle cx="50" cy="50" r="38" fill="none" stroke="${meta.color}" stroke-width="12" stroke-dasharray="${dash} ${circ}" stroke-dashoffset="${-offset}" />`;
+    const el = `<circle cx="50" cy="50" r="38" fill="none" stroke="${metaCat.color}" stroke-width="11" stroke-dasharray="${dash} ${circ}" stroke-dashoffset="${-offset}" />`;
     offset += dash;
     return el;
   }).join('');
 
   legend.innerHTML = entries.map(([cat, val]) => {
-    const meta = getCategoryMeta(cat, state.activeChartType);
+    const metaCat = getCategoryMeta(cat, state.activeChartType);
     const pct = ((val / sum) * 100).toFixed(1);
     return `
       <div>
         <div class="flex items-center justify-between text-xs mb-1">
-          <span class="font-semibold text-slate-200 truncate">${meta.icon} ${cat}</span>
-          <span class="font-bold text-white privacy-blur">${formatEUR(val)} <span class="text-[10px] text-slate-400">(${pct}%)</span></span>
+          <span class="font-medium text-[#D0D5DD] truncate">${metaCat.icon} ${cat}</span>
+          <span class="font-semibold text-white num privacy-blur">${formatEUR(val)} <span class="text-[10px] text-[#717A8C]">(${pct}%)</span></span>
         </div>
-        <div class="w-full bg-slate-900 h-1.5 rounded-full overflow-hidden">
-          <div class="h-full rounded-full" style="width:${pct}%; background:${meta.color}"></div>
+        <div class="w-full bg-white/[0.06] h-1.5 rounded-full overflow-hidden">
+          <div class="h-full rounded-full" style="width:${pct}%; background:${metaCat.color}"></div>
         </div>
       </div>
     `;
@@ -1314,37 +2364,48 @@ function renderChart() {
 window.renderTransactionList = function() {
   const container = document.getElementById('transactionsList');
   if (!container) return;
+
+  const meta = getSelectedMonthMeta();
+  const monthTxs = getTransactionsForMonth(meta.key);
   const q = (document.getElementById('txSearchInput')?.value || '').toLowerCase();
 
-  const filtered = state.transactions.filter(t => {
+  const filtered = monthTxs.filter(t => {
     if (state.txFilterType === 'expense' && t.type !== 'expense') return false;
     if (state.txFilterType === 'income' && t.type !== 'income') return false;
     if (state.txFilterType === 'recurring' && !t.recurring) return false;
-    if (q && !(t.note.toLowerCase().includes(q) || t.category.toLowerCase().includes(q))) return false;
+    if (state.txSelectedCategories.length > 0 && !state.txSelectedCategories.includes(t.category)) return false;
+    if (q) {
+      const accName = getAccountById(t.accountId).name.toLowerCase();
+      if (!(t.note.toLowerCase().includes(q) || t.category.toLowerCase().includes(q) || accName.includes(q))) return false;
+    }
     return true;
-  });
+  }).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
   if (filtered.length === 0) {
-    container.innerHTML = '<div class="glass-card rounded-2xl p-6 text-center text-xs text-slate-500">Nessun movimento trovato</div>';
+    container.innerHTML = `<div class="surface-card rounded-2xl p-6 text-center text-xs text-[#717A8C]">Nessun movimento trovato in ${meta.label}</div>`;
     return;
   }
 
   container.innerHTML = filtered.map(tx => {
-    const meta = getCategoryMeta(tx.category, tx.type);
+    const metaCat = getCategoryMeta(tx.category, tx.type);
+    const acc = getAccountById(tx.accountId);
     return `
-      <div class="glass-card p-3 rounded-2xl flex items-center justify-between gap-2">
+      <div class="surface-card p-3 rounded-2xl flex items-center justify-between gap-2">
         <div onclick="openEditModal(${tx.id})" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer">
-          <span class="w-9 h-9 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-base flex-shrink-0">${meta.icon}</span>
+          <span class="w-9 h-9 rounded-xl bg-[#0D0F14] border border-white/[0.06] flex items-center justify-center text-base flex-shrink-0">${metaCat.icon}</span>
           <div class="min-w-0">
-            <span class="text-xs font-bold text-white block truncate">${tx.note} ${tx.recurring ? '<span class="text-[9px] text-indigo-300 bg-indigo-500/20 px-1.5 py-0.5 rounded-md ml-1">Fissa</span>' : ''}</span>
-            <span class="text-[10px] text-slate-400">${tx.category} • ${tx.date}</span>
+            <span class="text-xs font-semibold text-white block truncate">
+              ${tx.note}
+              ${tx.recurring ? '<span class="text-[9px] text-[#A1A8B6] bg-white/[0.08] px-1.5 py-0.5 rounded ml-1">Fissa</span>' : ''}
+            </span>
+            <span class="text-[10px] text-[#717A8C] block truncate">${tx.category} · ${acc.name} · ${tx.date}</span>
           </div>
         </div>
         <div class="flex items-center gap-2 flex-shrink-0">
-          <span class="text-xs font-extrabold ${tx.type === 'income' ? 'text-emerald-400' : 'text-rose-400'} privacy-blur">
+          <span class="text-xs font-bold num ${tx.type === 'income' ? 'text-emerald-400' : 'text-rose-400'} privacy-blur">
             ${tx.type === 'income' ? '+' : '-'}${formatEUR(tx.amount)}
           </span>
-          <button onclick="deleteTransaction(${tx.id})" title="Elimina" class="p-1.5 rounded-lg bg-slate-900 hover:bg-rose-500/20 text-slate-500 hover:text-rose-400 text-xs transition">🗑️</button>
+          <button onclick="deleteTransaction(${tx.id})" title="Elimina" class="p-1.5 rounded-lg bg-[#0D0F14] hover:bg-rose-500/15 text-[#717A8C] hover:text-rose-400 text-xs transition">✕</button>
         </div>
       </div>
     `;
@@ -1366,10 +2427,9 @@ function renderInvestments() {
   const gain = totalValue - totalCost;
   const gainPct = totalCost > 0 ? (gain / totalCost) * 100 : 0;
 
-  let income = 0, expense = 0;
-  state.transactions.forEach(t => { if (t.type === 'income') income += t.amount; else expense += t.amount; });
+  const accountsTotal = state.accounts.reduce((s, a) => s + getAccountLiveBalance(a), 0);
   const goalsSaved = state.goals.reduce((s, g) => s + (g.current || 0), 0);
-  const netWorth = Math.max(0, income - expense) + goalsSaved + totalValue;
+  const netWorth = Math.max(0, accountsTotal) + goalsSaved + totalValue;
 
   document.getElementById('portfolioTotalValue').innerText = formatEUR(totalValue);
   document.getElementById('portfolioPLBadge').innerText = `${formatEUR(gain, true)} (${gainPct >= 0 ? '+' : ''}${gainPct.toFixed(1)}%)`;
@@ -1378,25 +2438,26 @@ function renderInvestments() {
   document.getElementById('totalNetWorthAmount').innerText = formatEUR(netWorth);
   document.getElementById('investmentTotalCount').innerText = `${state.investments.length} titoli`;
 
-  document.getElementById('homePortfolioVal').innerText = formatEUR(totalValue);
-  document.getElementById('homePortfolioPL').innerText = `${gainPct >= 0 ? '+' : ''}${gainPct.toFixed(1)}% (${formatEUR(gain, true)})`;
+  // Update Home glance card only when on current month (past month shows snapshot)
+  if (getSelectedMonthMeta().isCurrentMonth) {
+    document.getElementById('homePortfolioVal').innerText = formatEUR(totalValue);
+    document.getElementById('homePortfolioPL').innerText = `${gainPct >= 0 ? '+' : ''}${gainPct.toFixed(1)}% (${formatEUR(gain, true)})`;
+  }
 
-  // Sync PAC Initial Capital slider once if untouched
   const pacInit = document.getElementById('pacInitialInput');
   if (pacInit && !pacInit.dataset.touched) {
     pacInit.value = Math.min(100000, Math.round(totalValue / 500) * 500);
   }
 
-  // Donut
   const svg = document.getElementById('investmentDonutSvg');
   const legend = document.getElementById('investmentLegend');
-  const colors = { 'ETF & Azioni': '#3b82f6', 'Obbligazioni & BTP': '#10b981', 'Conti Deposito': '#f59e0b', 'Criptovalute': '#f97316', 'Oro & Materie Prime': '#eab308' };
+  const colors = { 'ETF & Azioni': '#38bdf8', 'Obbligazioni & BTP': '#10b981', 'Conti Deposito': '#f59e0b', 'Criptovalute': '#f97316', 'Oro & Materie Prime': '#eab308' };
   const entries = Object.entries(byType).sort((a, b) => b[1] - a[1]);
   const circ = 2 * Math.PI * 38;
   let offset = 0;
   svg.innerHTML = entries.map(([type, val]) => {
     const dash = (val / Math.max(1, totalValue)) * circ;
-    const el = `<circle cx="50" cy="50" r="38" fill="none" stroke="${colors[type] || '#6366f1'}" stroke-width="12" stroke-dasharray="${dash} ${circ}" stroke-dashoffset="${-offset}" />`;
+    const el = `<circle cx="50" cy="50" r="38" fill="none" stroke="${colors[type] || '#38bdf8'}" stroke-width="11" stroke-dasharray="${dash} ${circ}" stroke-dashoffset="${-offset}" />`;
     offset += dash;
     return el;
   }).join('');
@@ -1405,31 +2466,28 @@ function renderInvestments() {
     const pct = ((val / Math.max(1, totalValue)) * 100).toFixed(1);
     return `
       <div class="flex items-center justify-between text-[11px]">
-        <span class="flex items-center gap-1.5 text-slate-300"><span class="w-2 h-2 rounded-full" style="background:${colors[type] || '#6366f1'}"></span>${type}</span>
-        <span class="font-bold text-white privacy-blur">${pct}%</span>
+        <span class="flex items-center gap-1.5 text-[#D0D5DD]"><span class="w-2 h-2 rounded-full" style="background:${colors[type] || '#38bdf8'}"></span>${type}</span>
+        <span class="font-semibold text-white num privacy-blur">${pct}%</span>
       </div>
     `;
   }).join('');
 
-  // List
   document.getElementById('investmentsList').innerHTML = state.investments.map(a => {
     const val = a.quantity * a.currentPrice;
     const pl = val - (a.quantity * a.buyPrice);
     const plPct = (pl / Math.max(0.01, a.quantity * a.buyPrice)) * 100;
     return `
-      <div class="glass-card p-3.5 rounded-2xl flex items-center justify-between gap-2">
+      <div class="surface-card p-3.5 rounded-2xl flex items-center justify-between gap-2">
         <div onclick="openEditAssetModal(${a.id})" class="min-w-0 flex-1 cursor-pointer">
-          <div class="flex items-center gap-1.5">
-            <span class="text-xs font-bold text-white truncate">${a.name}</span>
-          </div>
-          <span class="text-[10px] text-slate-400">${a.ticker} • ${a.quantity} quote • PMC ${formatEUR(a.buyPrice)}</span>
+          <span class="text-xs font-semibold text-white block truncate">${a.name}</span>
+          <span class="text-[10px] text-[#717A8C] num">${a.ticker} · ${a.quantity} quote · PMC ${formatEUR(a.buyPrice)}</span>
         </div>
         <div class="text-right flex items-center gap-2">
           <div>
-            <span class="text-xs font-extrabold text-white block privacy-blur">${formatEUR(val)}</span>
-            <span class="text-[10px] font-bold ${pl >= 0 ? 'text-emerald-400' : 'text-rose-400'} privacy-blur">${plPct >= 0 ? '+' : ''}${plPct.toFixed(1)}%</span>
+            <span class="text-xs font-bold text-white block num privacy-blur">${formatEUR(val)}</span>
+            <span class="text-[10px] font-semibold num ${pl >= 0 ? 'text-emerald-400' : 'text-rose-400'} privacy-blur">${plPct >= 0 ? '+' : ''}${plPct.toFixed(1)}%</span>
           </div>
-          <button onclick="deleteAsset(${a.id})" class="p-1.5 rounded-lg bg-slate-900 hover:bg-rose-500/20 text-slate-500 hover:text-rose-400 text-xs">🗑️</button>
+          <button onclick="deleteAsset(${a.id})" class="p-1.5 rounded-lg bg-[#0D0F14] hover:bg-rose-500/15 text-[#717A8C] hover:text-rose-400 text-xs">✕</button>
         </div>
       </div>
     `;
@@ -1449,7 +2507,7 @@ function renderGoals() {
   if (!listEl) return;
 
   if (state.goals.length === 0) {
-    listEl.innerHTML = '<div class="glass-card rounded-2xl p-6 text-center text-xs text-slate-500">Nessun obiettivo attivo. Creane uno per proteggere i tuoi risparmi!</div>';
+    listEl.innerHTML = '<div class="surface-card rounded-2xl p-6 text-center text-xs text-[#717A8C]">Nessun obiettivo attivo. Creane uno per proteggere i tuoi risparmi.</div>';
     return;
   }
 
@@ -1457,30 +2515,31 @@ function renderGoals() {
     const pct = Math.min(100, Math.round((g.current / Math.max(1, g.target)) * 100));
     const remaining = Math.max(0, g.target - g.current);
     const monthsLeft = g.monthly > 0 ? Math.ceil(remaining / g.monthly) : null;
+    const acc = getAccountById(g.accountId || state.accountRouting.savings);
     return `
-      <div class="glass-card rounded-2xl p-4 space-y-2.5">
+      <div class="surface-card rounded-2xl p-4 space-y-2.5">
         <div class="flex items-start justify-between gap-2">
           <div onclick="openEditGoalModal(${g.id})" class="flex items-center gap-2.5 cursor-pointer min-w-0">
-            <span class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-lg flex-shrink-0">${g.icon || '🎯'}</span>
+            <span class="w-10 h-10 rounded-xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center text-lg flex-shrink-0">${g.icon || '🎯'}</span>
             <div class="min-w-0">
-              <h4 class="text-xs font-bold text-white truncate">${g.name}</h4>
-              <span class="text-[10px] text-slate-400">Quota ${g.monthly} €/mese ${monthsLeft !== null ? `• ~${monthsLeft} mesi al target` : ''}</span>
+              <h4 class="text-xs font-semibold text-white truncate">${g.name}</h4>
+              <span class="text-[10px] text-[#717A8C] block truncate">Quota ${g.monthly} €/mese · ${acc.name}${monthsLeft !== null ? ` · ~${monthsLeft} mesi` : ''}</span>
             </div>
           </div>
           <div class="flex items-center gap-1.5 flex-shrink-0">
-            <button onclick="depositToGoal(${g.id})" class="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/30 text-[10px] font-extrabold transition">
+            <button onclick="depositToGoal(${g.id})" class="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/25 text-[10px] font-semibold transition">
               + Versa ${g.monthly > 0 ? g.monthly + '€' : '50€'}
             </button>
-            <button onclick="deleteGoal(${g.id})" class="p-1.5 rounded-lg bg-slate-900 text-slate-500 hover:text-rose-400 text-xs">🗑️</button>
+            <button onclick="deleteGoal(${g.id})" class="p-1.5 rounded-lg bg-[#0D0F14] text-[#717A8C] hover:text-rose-400 text-xs">✕</button>
           </div>
         </div>
         <div>
           <div class="flex justify-between text-[11px] mb-1">
-            <span class="font-bold text-white privacy-blur">${formatEUR(g.current)} <span class="text-slate-400 font-normal">/ ${formatEUR(g.target)}</span></span>
-            <span class="font-extrabold text-amber-400">${pct}%</span>
+            <span class="font-semibold text-white num privacy-blur">${formatEUR(g.current)} <span class="text-[#717A8C] font-normal">/ ${formatEUR(g.target)}</span></span>
+            <span class="font-semibold text-amber-400 num">${pct}%</span>
           </div>
-          <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden">
-            <div class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 rounded-full transition-all duration-500" style="width:${pct}%"></div>
+          <div class="w-full bg-white/[0.06] h-1.5 rounded-full overflow-hidden">
+            <div class="h-full bg-amber-400 rounded-full transition-all duration-500" style="width:${pct}%"></div>
           </div>
         </div>
       </div>
@@ -1489,8 +2548,15 @@ function renderGoals() {
 }
 
 function renderRecurringList() {
-  const fixedExp = state.transactions.filter(t => t.recurring && t.type === 'expense');
-  const fixedInc = state.transactions.filter(t => t.recurring && t.type === 'income');
+  const meta = getSelectedMonthMeta();
+  const monthTxs = getTransactionsForMonth(meta.key);
+  const recurringTxs = monthTxs.filter(t => t.recurring);
+
+  // If selected month has no recurring yet, fall back to distinct recurring templates
+  const sourceList = recurringTxs.length > 0 ? recurringTxs : state.transactions.filter(t => t.recurring).slice(0, 10);
+
+  const fixedExp = sourceList.filter(t => t.type === 'expense');
+  const fixedInc = sourceList.filter(t => t.type === 'income');
   const sumExp = fixedExp.reduce((s, t) => s + t.amount, 0);
   const sumInc = fixedInc.reduce((s, t) => s + t.amount, 0);
 
@@ -1499,21 +2565,26 @@ function renderRecurringList() {
   document.getElementById('recurringFixedIncome').innerText = `+${formatEUR(sumInc)}`;
   document.getElementById('recurringFreeMargin').innerText = formatEUR(sumInc - sumExp, true);
 
-  const list = state.transactions.filter(t => t.recurring);
   const el = document.getElementById('recurringRulesList');
   if (!el) return;
-  el.innerHTML = list.map(tx => {
-    const meta = getCategoryMeta(tx.category, tx.type);
+  if (sourceList.length === 0) {
+    el.innerHTML = '<div class="surface-card rounded-2xl p-6 text-center text-xs text-[#717A8C]">Nessuna spesa fissa o abbonamento registrato.</div>';
+    return;
+  }
+
+  el.innerHTML = sourceList.map(tx => {
+    const metaCat = getCategoryMeta(tx.category, tx.type);
+    const acc = getAccountById(tx.accountId);
     return `
-      <div onclick="openEditModal(${tx.id})" class="glass-card p-3 rounded-2xl flex items-center justify-between cursor-pointer hover:border-indigo-400/40 transition">
+      <div onclick="openEditModal(${tx.id})" class="surface-card p-3 rounded-2xl flex items-center justify-between cursor-pointer hover:border-white/[0.15] transition">
         <div class="flex items-center gap-3 min-w-0">
-          <span class="w-9 h-9 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-base">${meta.icon}</span>
+          <span class="w-9 h-9 rounded-xl bg-[#0D0F14] border border-white/[0.06] flex items-center justify-center text-base">${metaCat.icon}</span>
           <div class="min-w-0">
-            <span class="text-xs font-bold text-white block truncate">${tx.note}</span>
-            <span class="text-[10px] text-slate-400">${tx.category} • ${(tx.amount * 12).toFixed(0)} €/anno</span>
+            <span class="text-xs font-semibold text-white block truncate">${tx.note}</span>
+            <span class="text-[10px] text-[#717A8C] block truncate">${tx.category} · ${acc.name} · ${(tx.amount * 12).toFixed(0)} €/anno</span>
           </div>
         </div>
-        <span class="text-xs font-extrabold ${tx.type === 'income' ? 'text-emerald-400' : 'text-rose-400'} privacy-blur">
+        <span class="text-xs font-bold num ${tx.type === 'income' ? 'text-emerald-400' : 'text-rose-400'} privacy-blur flex-shrink-0 ml-2">
           ${tx.type === 'income' ? '+' : '-'}${formatEUR(tx.amount)}
         </span>
       </div>
@@ -1521,7 +2592,6 @@ function renderRecurringList() {
   }).join('');
 }
 
-// Track slider manual interaction
 document.addEventListener('DOMContentLoaded', () => {
   const pacInit = document.getElementById('pacInitialInput');
   if (pacInit) pacInit.addEventListener('input', () => { pacInit.dataset.touched = '1'; });
