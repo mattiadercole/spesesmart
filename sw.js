@@ -1,4 +1,4 @@
-const CACHE_NAME = 'spesesmart-cache-v4';
+const CACHE_NAME = 'spesesmart-cache-v5';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -35,17 +35,25 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Let Google API & AI Proxy requests always go to network
   if (
+    event.request.method !== 'GET' ||
     event.request.url.includes('googleapis.com') ||
     event.request.url.includes('google.com') ||
     event.request.url.includes('/api/')
   ) {
     return;
   }
+
+  // Network-first strategy so GitHub Pages / Vercel updates appear immediately
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      return cachedResponse || fetch(event.request);
-    })
+    fetch(event.request)
+      .then((networkResponse) => {
+        if (networkResponse && networkResponse.status === 200) {
+          const clone = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
+        }
+        return networkResponse;
+      })
+      .catch(() => caches.match(event.request))
   );
 });

@@ -2166,11 +2166,14 @@ function renderAiCoachAndWrapped() {
   const homeNum = document.getElementById('homeScoreNum');
   const homeGrade = document.getElementById('homeScoreGrade');
   const homeTeaser = document.getElementById('homeAiTeaser');
+  const homeScoreTitle = document.getElementById('homeScoreTitle');
+  if (homeScoreTitle) homeScoreTitle.innerText = meta.isCurrentMonth ? 'Salute del Budget' : `Budget • ${monthNames[meta.month]}`;
+
   if (homeRing && homeNum) {
     const circ = 97.4;
-    homeRing.style.strokeDashoffset = circ - (circ * data.score / 100);
+    homeRing.style.strokeDashoffset = data.hasData ? (circ - (circ * data.score / 100)) : circ;
     homeRing.style.stroke = data.color;
-    homeNum.innerText = data.score;
+    homeNum.innerText = data.hasData ? data.score : '—';
     homeGrade.innerText = data.grade;
     homeGrade.className = `text-[10px] font-semibold px-1.5 py-0.5 rounded border ${data.badgeClass}`;
     if (data.insights[0]) homeTeaser.innerText = data.insights[0].title;
@@ -2179,11 +2182,13 @@ function renderAiCoachAndWrapped() {
 
   // Main Gauge
   const mainRing = document.getElementById('aiMainScoreRing');
+  const periodLabel = document.getElementById('aiScorePeriodLabel');
+  if (periodLabel) periodLabel.innerText = `Analisi Finanziaria • ${meta.label}`;
   if (mainRing) {
     const circ = 263.9;
-    mainRing.style.strokeDashoffset = circ - (circ * data.score / 100);
+    mainRing.style.strokeDashoffset = data.hasData ? (circ - (circ * data.score / 100)) : circ;
     mainRing.style.stroke = data.color;
-    document.getElementById('aiMainScoreValue').innerText = data.score;
+    document.getElementById('aiMainScoreValue').innerText = data.hasData ? data.score : '—';
     const badge = document.getElementById('aiScoreGradeBadge');
     badge.innerText = data.grade;
     badge.className = `px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${data.badgeClass}`;
