@@ -40,10 +40,16 @@ if (googleReversedScheme && !plist.includes(googleReversedScheme)) {
   plist = plist.replace('</dict>\n</plist>', `${urlTypesSnippet}</dict>\n</plist>`);
 }
 
-fs.writeFileSync(PLIST_PATH, plist, 'utf8');
-console.log('✅ Patched Info.plist with App Store privacy descriptions.');
+// Add iCloud Documents container visibility in iOS Files app
+if (!plist.includes('<key>NSUbiquitousContainers</key>')) {
+  const icloudSnippet = `\t<key>NSUbiquitousContainers</key>\n\t<dict>\n\t\t<key>iCloud.com.mattiadercole.spesesmart</key>\n\t\t<dict>\n\t\t\t<key>NSUbiquitousContainerIsDocumentScopePublic</key>\n\t\t\t<true/>\n\t\t\t<key>NSUbiquitousContainerName</key>\n\t\t\t<string>SpeseSmart</string>\n\t\t\t<key>NSUbiquitousContainerSupportedFolderLevels</key>\n\t\t\t<string>Any</string>\n\t\t</dict>\n\t</dict>\n`;
+  plist = plist.replace('</dict>\n</plist>', `${icloudSnippet}</dict>\n</plist>`);
+}
 
-// Write App.entitlements with Sign in with Apple
+fs.writeFileSync(PLIST_PATH, plist, 'utf8');
+console.log('✅ Patched Info.plist with App Store privacy descriptions & iCloud Documents.');
+
+// Write App.entitlements with Sign in with Apple + iCloud Drive Documents
 const entitlementsXml = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -52,9 +58,17 @@ const entitlementsXml = `<?xml version="1.0" encoding="UTF-8"?>
 \t<array>
 \t\t<string>Default</string>
 \t</array>
+\t<key>com.apple.developer.icloud-services</key>
+\t<array>
+\t\t<string>CloudDocuments</string>
+\t</array>
+\t<key>com.apple.developer.icloud-container-identifiers</key>
+\t<array>
+\t\t<string>iCloud.com.mattiadercole.spesesmart</string>
+\t</array>
 </dict>
 </plist>
 `;
 
 fs.writeFileSync(ENTITLEMENTS_PATH, entitlementsXml, 'utf8');
-console.log('✅ Wrote App.entitlements with Sign in with Apple.');
+console.log('✅ Wrote App.entitlements with Sign in with Apple & iCloud Drive.');

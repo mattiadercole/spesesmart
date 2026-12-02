@@ -1364,20 +1364,46 @@
         <button onclick="closeSettingsModal()" class="p-1.5 rounded-xl bg-white/[0.06] text-[#8A92A3] hover:text-white text-xs">✕</button>
       </div>
 
-      <!-- 1. Google Drive Sync -->
+      <!-- 1. Google Drive Sync (Indipendente dal Login Apple/Google) -->
       <div class="p-3.5 rounded-2xl bg-[#0D0F14] border border-white/[0.06] space-y-2.5">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-white">Google Drive & Sheets Personale</span>
-          <span class="text-[10px] text-emerald-400 font-semibold">Privacy 100%</span>
+          <span class="text-xs font-semibold text-white">Backup Google Drive Personale</span>
+          <span id="settingsDriveStatusBadge" class="text-[10px] text-[#8A92A3] font-semibold">Non collegato</span>
         </div>
-        <p class="text-[11px] text-[#8A92A3]">I dati vengono salvati sul foglio <code class="text-emerald-400">SpeseSmart_Data.sheets</code> nel tuo Drive. Nessun server esterno archivia le tue spese.</p>
-        <div class="flex gap-2">
-          <input id="googleClientIdInput" type="text" placeholder="Google OAuth Client ID (opzionale)" class="flex-1 bg-[#161922] text-white px-3 py-2 rounded-xl border border-white/[0.08] text-xs">
+        <p class="text-[11px] text-[#8A92A3]">Funziona anche se accedi con <strong class="text-[#D0D5DD]">Apple ID</strong>. Salva <code class="text-emerald-400">SpeseSmart_Backup.json</code> solo nei file dell'app (<code class="text-[#A1A8B6]">drive.file</code>).</p>
+        <div id="webGoogleClientIdRow" class="flex gap-2">
+          <input id="googleClientIdInput" type="text" placeholder="Google OAuth Client ID (solo Web)" class="flex-1 bg-[#161922] text-white px-3 py-2 rounded-xl border border-white/[0.08] text-xs">
           <button onclick="saveClientId()" class="px-3 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-white text-xs font-semibold">Salva</button>
         </div>
-        <button onclick="connectGoogleAccount()" class="w-full py-2.5 rounded-xl bg-white/[0.1] hover:bg-white/[0.16] text-white font-semibold text-xs transition">
-          Accedi e Sincronizza con Google Drive
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnConnectDrive" onclick="connectGoogleAccount()" class="py-2.5 rounded-xl bg-white/[0.1] hover:bg-white/[0.16] text-white font-semibold text-xs transition">
+            Collega Google Drive
+          </button>
+          <button onclick="restoreFromGoogleDrive()" class="py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/25 font-semibold text-xs transition">
+            Ripristina da Drive
+          </button>
+        </div>
+        <button id="btnDisconnectDrive" onclick="disconnectGoogleDrive()" class="hidden w-full py-1.5 text-[11px] text-rose-400 hover:text-rose-300 font-medium">
+          Scollega Google Drive
         </button>
+      </div>
+
+      <!-- 1B. iCloud Drive / File iPhone Backup -->
+      <div class="p-3.5 rounded-2xl bg-[#0D0F14] border border-white/[0.06] space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-white">Backup iCloud Drive / File iPhone</span>
+          <span class="text-[10px] text-sky-400 font-semibold">Apple / Locale</span>
+        </div>
+        <p class="text-[11px] text-[#8A92A3]">Salva o ripristina tutti i tuoi dati (movimenti, conti, obiettivi e PAC) direttamente nella cartella <strong class="text-[#D0D5DD]">iCloud Drive</strong> del tuo iPhone/iPad.</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="exportICloudBackup()" class="py-2.5 rounded-xl bg-white/[0.1] hover:bg-white/[0.16] text-white font-semibold text-xs transition">
+            Salva su iCloud / File
+          </button>
+          <label class="py-2.5 rounded-xl bg-[#181B23] hover:bg-[#1F2430] border border-white/[0.08] text-[#D0D5DD] font-semibold text-xs text-center cursor-pointer transition">
+            Ripristina Backup
+            <input type="file" accept=".json,application/json" onchange="importICloudBackup(event)" class="hidden">
+          </label>
+        </div>
       </div>
 
       <!-- 2. Apple Pay Shortcuts -->

@@ -234,6 +234,58 @@ export const NativeBridge = {
     return Boolean(customerInfo?.entitlements?.active?.[CONFIG.ENTITLEMENT_ID]);
   },
 
+  async connectGoogleDriveOnly() {
+    if (!this.isNativeIOS()) {
+      throw new Error('Usa il pulsante Google Drive web o l\'app iOS.');
+    }
+    const SocialLogin = window.Capacitor?.Plugins?.SocialLogin;
+    if (!SocialLogin) throw new Error('Plugin SocialLogin iOS non disponibile.');
+
+    // Requests ONLY drive.file scope without touching the user's Apple Sign-In session
+    const res = await SocialLogin.login({
+      provider: 'google',
+      options: {
+        scopes: ['https://www.googleapis.com/auth/drive.file']
+      }
+    });
+
+    const accessToken = res?.result?.accessToken?.token || res?.result?.accessToken;
+    if (!accessToken || typeof accessToken !== 'string') {
+      throw new Error('Permesso Google Drive non concesso.');
+    }
+    return accessToken;
+  },
+
+  async exportBackupToICloud(backupPayload) {
+    const fileName = `SpeseSmart_Backup_${new Date().toISOString().split('T')[0]}.json`;
+    const jsonStr = JSON.stringify(backupPayload, null, 2);
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+
+    // On iPhone/iOS Safari & Capacitor WebView, Web Share API opens native sheet -> "Salva su File (iCloud Drive)"
+    if (navigator.canShare && typeof File !== 'undefined') {
+      try {
+        const file = new File([blob], fileName, { type: 'application/json' });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            title: 'Backup SpeseSmart',
+            text: 'Salva su iCloud Drive o File del tuo iPhone',
+            files: [file]
+          });
+          return true;
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError') return false;
+      }
+    }
+
+    // Fallback direct download (also saved to iCloud Downloads on iOS)
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = fileName;
+    link.click();
+    return true;
+  },
+
   async restorePurchases() {
     if (!this.isNativeIOS()) {
       throw new Error('Il ripristino acquisti è disponibile nell\'app iOS.');
