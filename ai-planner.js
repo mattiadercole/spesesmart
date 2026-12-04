@@ -303,12 +303,22 @@ export function computeHealthyBudgetScore(state, monthTxs = null, monthMeta = nu
 
 export const AI_PROXY_ENDPOINT = '/api/ai-coach';
 
+function getAiEndpointAndHeaders() {
+  const baseUrl = window.NativeBridge?.getApiBaseUrl ? window.NativeBridge.getApiBaseUrl() : '';
+  const url = baseUrl ? `${baseUrl}/api/ai-coach` : AI_PROXY_ENDPOINT;
+  const headers = { 'Content-Type': 'application/json' };
+  const token = window.NativeBridge?.getAuthToken ? window.NativeBridge.getAuthToken() : '';
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  return { url, headers };
+}
+
 export async function scanReceiptImage(imageBase64, mimeType, fileName, categories) {
   const catNames = (categories?.expense || []).map(c => c.name);
+  const { url, headers } = getAiEndpointAndHeaders();
   try {
-    const res = await fetch(AI_PROXY_ENDPOINT, {
+    const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         action: 'receipt',
         imageBase64,
@@ -319,8 +329,12 @@ export async function scanReceiptImage(imageBase64, mimeType, fileName, categori
     if (res.ok) {
       const data = await res.json();
       if (data && data.amount > 0) return data;
+    } else if (res.status === 401 || res.status === 429) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || (res.status === 401 ? 'Accedi con Apple o Google per usare la scansione OCR.' : 'Limite giornaliero AI raggiunto.'));
     }
   } catch (err) {
+    if (err.message && (err.message.includes('Accedi') || err.message.includes('Limite'))) throw err;
     console.info('Proxy OCR non raggiungibile (uso simulazione locale):', err.message);
   }
 
@@ -337,6 +351,7 @@ export async function scanReceiptImage(imageBase64, mimeType, fileName, categori
 export async function answerFinancialQuestion(question, state, monthTxs = null, monthMeta = null) {
   const analysis = computeHealthyBudgetScore(state, monthTxs, monthMeta);
   const { metrics, wrapped } = analysis;
+  const { url, headers } = getAiEndpointAndHeaders();
 
   try {
     const anonymizedSummary = {
@@ -355,9 +370,9 @@ export async function answerFinancialQuestion(question, state, monthTxs = null, 
       valore_portafoglio: (state.investments || []).reduce((s, a) => s + a.quantity * a.currentPrice, 0)
     };
 
-    const res = await fetch(AI_PROXY_ENDPOINT, {
+    const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         action: 'chat',
         question,
@@ -367,6 +382,12 @@ export async function answerFinancialQuestion(question, state, monthTxs = null, 
     if (res.ok) {
       const data = await res.json();
       if (data?.text) return { text: data.text, source: data.source || 'SpeseSmart Cloud AI' };
+    } else if (res.status === 401 || res.status === 429) {
+      const err = await res.json().catch(() => ({}));
+      return {
+        text: err.message || (res.status === 401 ? 'Accedi con Apple o Google dal pulsante Account in alto per usare il Consulente Cloud AI.' : 'Hai raggiunto il limite giornaliero di richieste AI.'),
+        source: 'SpeseSmart Cloud AI'
+      };
     }
   } catch (err) {
     console.info('Proxy AI offline/statico, uso motore locale:', err.message);

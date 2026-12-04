@@ -2592,7 +2592,218 @@ function renderRecurringList() {
   }).join('');
 }
 
+// ==========================================================
+// ACCOUNT (APPLE / GOOGLE SIGN-IN), RENDER URL & STOREKIT IAP
+// ==========================================================
+function updateAccountUI() {
+  const session = window.NativeBridge?.getSession ? window.NativeBridge.getSession() : null;
+  const headerLabel = document.getElementById('headerAccountLabel');
+  const loggedOut = document.getElementById('accountLoggedOutView');
+  const loggedIn = document.getElementById('accountLoggedInView');
+
+  if (session?.user) {
+    if (headerLabel) headerLabel.innerText = session.user.name?.split(' ')[0] || 'Account';
+    loggedOut?.classList.add('hidden');
+    loggedIn?.classList.remove('hidden');
+    const nameEl = document.getElementById('accountUserName');
+    const emailEl = document.getElementById('accountUserEmail');
+    const provEl = document.getElementById('accountProviderBadge');
+    if (nameEl) nameEl.innerText = session.user.name || 'Utente SpeseSmart';
+    if (emailEl) emailEl.innerText = session.user.email || 'Account verificato';
+    if (provEl) provEl.innerText = session.user.provider === 'google' ? 'Google' : 'Apple';
+  } else {
+    if (headerLabel) headerLabel.innerText = 'Accedi';
+    loggedOut?.classList.remove('hidden');
+    loggedIn?.classList.add('hidden');
+  }
+}
+
+window.openAccountModal = function() {
+  updateAccountUI();
+  openOverlay('accountModal');
+};
+window.closeAccountModal = function() { closeOverlay('accountModal'); };
+
+window.handleAppleSignIn = async function() {
+  if (!window.NativeBridge) return;
+  try {
+    const res = await window.NativeBridge.signInWithApple();
+    if (res?.user?.isPro) { state.isPro = true; persistState(); }
+    updateAccountUI();
+    updatePlanBadgeUI();
+    renderAll();
+    closeAccountModal();
+    showToast(`Accesso effettuato con Apple (${res.user?.name || 'Benvenuto'})`);
+  } catch (err) {
+    showToast(err.message || 'Errore Sign in with Apple');
+  }
+};
+
+window.handleGoogleSignIn = async function() {
+  if (!window.NativeBridge) return;
+  try {
+    const res = await window.NativeBridge.signInWithGoogle();
+    if (res?.user?.isPro) { state.isPro = true; persistState(); }
+    updateAccountUI();
+    updatePlanBadgeUI();
+    renderAll();
+    closeAccountModal();
+    showToast(`Accesso effettuato con Google (${res.user?.name || 'Benvenuto'})`);
+  } catch (err) {
+    showToast(err.message || 'Errore Google Sign-In');
+  }
+};
+
+window.handleSignOut = async function() {
+  if (!window.NativeBridge) return;
+  await window.NativeBridge.signOut();
+  updateAccountUI();
+  closeAccountModal();
+  showToast('Disconnessione effettuata');
+};
+
+window.handleDeleteAccount = async function() {
+  if (!confirm('Vuoi eliminare definitivamente il tuo account e tutti i dati di sessione dal server? Questa azione non è reversibile.')) return;
+  try {
+    await window.NativeBridge.deleteAccount();
+    updateAccountUI();
+    closeAccountModal();
+    showToast('Account eliminato definitivamente');
+  } catch (err) {
+    showToast(err.message || 'Errore durante l\'eliminazione account');
+  }
+};
+
+window.saveRenderApiUrl = function() {
+  const val = document.getElementById('renderApiUrlInput')?.value || '';
+  if (window.NativeBridge) {
+    window.NativeBridge.setApiBaseUrl(val);
+    showToast(val.trim() ? 'URL Server Render salvato' : 'URL Server Render rimosso');
+  }
+};
+
+window.purchaseProPlan = async function(planKey) {
+  if (!window.NativeBridge) return;
+  try {
+    const unlocked = await window.NativeBridge.purchasePlan(planKey);
+    if (unlocked) {
+      state.isPro = true;
+      persistState();
+      updatePlanBadgeUI();
+      renderAll();
+      closePremiumModal();
+      showToast('SpeseSmart PRO attivato con successo!');
+    }
+  } catch (err) {
+    showToast(err.message || 'Acquisto non completato');
+  }
+};
+
+window.restoreProPurchases = async function() {
+  if (!window.NativeBridge) return;
+  try {
+    const unlocked = await window.NativeBridge.restorePurchases();
+    if (unlocked) {
+      state.isPro = true;
+      persistState();
+      updatePlanBadgeUI();
+      renderAll();
+      closePremiumModal();
+      showToast('Acquisti Pro ripristinati!');
+    } else {
+      showToast('Nessun abbonamento attivo trovato su questo Apple ID');
+    }
+  } catch (err) {
+    showToast(err.message || 'Impossibile ripristinare gli acquisti');
+  }
+};
+
+function applyRestoredBackupData(data) {
+  if (!data || typeof data !== 'object') throw new Error('File di backup non valido.');
+  if (Array.isArray(data.transactions)) state.transactions = data.transactions;
+  if (data.categories) state.categories = data.categories;
+  if (Array.isArray(data.investments)) state.investments = data.investments;
+  if (Array.isArray(data.autoInvestments)) state.autoInvestments = data.autoInvestments;
+  if (Array.isArray(data.accounts) && data.accounts.length > 0) state.accounts = data.accounts;
+  if (data.accountRouting) state.accountRouting = { ...state.accountRouting, ...data.accountRouting };
+  if (data.monthlySnapshots) state.monthlySnapshots = { ...state.monthlySnapshots, ...data.monthlySnapshots };
+  if (Array.isArray(data.quickAdds) && data.quickAdds.length > 0) state.quickAdds = data.quickAdds;
+  if (Array.isArray(data.goals)) state.goals = data.goals;
+  if (typeof data.deductGoalsFromSafe === 'boolean') state.deductGoalsFromSafe = data.deductGoalsFromSafe;
+  persistState();
+  renderAll();
+}
+
+function updateDriveStatusUI() {
+  const connected = window.GoogleDriveService?.isConnected ? window.GoogleDriveService.isConnected() : false;
+  const badge = document.getElementById('settingsDriveStatusBadge');
+  const discBtn = document.getElementById('btnDisconnectDrive');
+  const headerLbl = document.getElementById('googleDriveHeaderLabel');
+  if (badge) {
+    badge.innerText = connected ? 'Connesso' : 'Non collegato';
+    badge.className = connected ? 'text-[10px] text-emerald-400 font-semibold' : 'text-[10px] text-[#8A92A3] font-semibold';
+  }
+  if (discBtn) discBtn.classList.toggle('hidden', !connected);
+  if (headerLbl) headerLbl.innerText = connected ? 'Drive: Sincronizzato' : 'Locale • Privacy 100%';
+  if (window.NativeBridge?.isNativeIOS && window.NativeBridge.isNativeIOS()) {
+    document.getElementById('webGoogleClientIdRow')?.classList.add('hidden');
+  }
+}
+
+window.restoreFromGoogleDrive = async function() {
+  if (!window.GoogleDriveService) return;
+  try {
+    const data = await window.GoogleDriveService.restoreFromDrive();
+    applyRestoredBackupData(data);
+    closeSettingsModal();
+    showToast('Backup ripristinato da Google Drive!');
+  } catch (err) {
+    showToast(err.message || 'Errore ripristino da Google Drive');
+  }
+};
+
+window.disconnectGoogleDrive = function() {
+  if (!window.GoogleDriveService) return;
+  window.GoogleDriveService.signOut();
+  updateDriveStatusUI();
+  showToast('Google Drive scollegato (il tuo login app resta attivo)');
+};
+
+window.exportICloudBackup = async function() {
+  if (!window.GoogleDriveService || !window.NativeBridge) return;
+  try {
+    const payload = window.GoogleDriveService.buildBackupPayload(state);
+    const done = await window.NativeBridge.exportBackupToICloud(payload);
+    if (done) showToast('Backup pronto per iCloud Drive / File');
+  } catch (err) {
+    showToast('Errore esportazione backup');
+  }
+};
+
+window.importICloudBackup = function(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      applyRestoredBackupData(parsed);
+      closeSettingsModal();
+      showToast('Backup ripristinato con successo!');
+    } catch (err) {
+      showToast('File di backup non valido');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+};
+
+window.addEventListener('googledrive:connected', () => updateDriveStatusUI());
+window.addEventListener('googledrive:disconnected', () => updateDriveStatusUI());
+
 document.addEventListener('DOMContentLoaded', () => {
   const pacInit = document.getElementById('pacInitialInput');
   if (pacInit) pacInit.addEventListener('input', () => { pacInit.dataset.touched = '1'; });
+  updateAccountUI();
+  setTimeout(updateDriveStatusUI, 150);
 });

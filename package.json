@@ -1,11 +1,20 @@
 {
   "name": "spesesmart",
-  "version": "1.0.0",
-  "description": "App di tracciamento spese e investimenti sincronizzata con Google Drive personale",
+  "version": "3.0.0",
+  "description": "SpeseSmart — Gestione Spese, Multi-Conto, Obiettivi, Investimenti PAC e Coach AI",
+  "private": true,
   "scripts": {
-    "start": "npx serve ."
+    "build:web": "node scripts/build-www.js",
+    "cap:sync": "npm run build:web && npx cap sync ios && node scripts/configure-ios.js",
+    "ios:prepare": "npm run build:web && npx cap add ios && npx cap sync ios && node scripts/configure-ios.js"
   },
-  "keywords": ["expense-tracker", "pwa", "google-drive", "google-sheets", "finance"],
-  "author": "",
-  "license": "MIT"
+  "dependencies": {
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/ios": "^6.2.0",
+    "@capgo/capacitor-social-login": "^6.4.0",
+    "@revenuecat/purchases-capacitor": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0"
+  }
 }
