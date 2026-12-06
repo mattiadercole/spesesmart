@@ -1,9 +1,11 @@
 {
   "name": "spesesmart",
-  "version": "3.1.0",
+  "version": "3.1.2",
   "description": "SpeseSmart — Gestione Spese, Multi-Conto, Obiettivi, Investimenti PAC e Coach AI",
   "private": true,
   "scripts": {
+    "start": "node scripts/serve-web.js",
+    "build": "node scripts/build-www.js",
     "build:web": "node scripts/build-www.js",
     "android:prepare": "npm run build:web && (test -d android || npx cap add android) && npx cap sync android && node scripts/configure-android.js",
     "android:apk": "npm run android:prepare && cd android && ./gradlew assembleDebug",

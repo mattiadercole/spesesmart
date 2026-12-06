@@ -1819,20 +1819,26 @@
         </div>
       </div>
 
-      <!-- 3. Render Backend Server URL -->
-      <div class="p-4 rounded-2xl bg-[#090B0E] border border-white/[0.07] space-y-2.5">
-        <div class="flex items-center justify-between">
-          <span class="text-[13px] font-semibold text-white">Server AI & Auth (Render)</span>
-          <span class="text-[11px] text-emerald-400 font-semibold">Opzionale</span>
+      <!-- 3. Opzioni avanzate · Backend Server Proxy (chiuso per default) -->
+      <details class="rounded-2xl bg-[#090B0E] border border-white/[0.07] group">
+        <summary class="px-4 py-3 text-xs font-medium text-[#9AA2B1] hover:text-white cursor-pointer flex items-center justify-between list-none">
+          <span>Opzioni avanzate · Backend Server Proxy</span>
+          <svg class="w-3.5 h-3.5 text-[#737C8C] group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+        </summary>
+        <div class="px-4 pb-4 pt-1 border-t border-white/[0.06] space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[12px] font-semibold text-white">Server AI & Auth (Render)</span>
+            <span class="text-[11px] text-[#858E9E] font-medium">Opzionale</span>
+          </div>
+          <p class="text-xs text-[#9AA2B1] leading-relaxed">URL del tuo backend API dedicato (usato solo se non è impostata una chiave Gemini personale).</p>
+          <div class="flex gap-2">
+            <input id="renderApiUrlInput" type="url" placeholder="https://spesesmart-api.onrender.com" class="ios-input flex-1 px-3 !text-[14px] !min-h-[40px]">
+            <button type="button" onclick="saveRenderApiUrl()" class="h-10 px-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#05120C] text-xs font-semibold">Salva</button>
+            <button type="button" onclick="testRenderServerFromSettings()" class="h-10 px-3.5 rounded-xl bg-white/[0.09] hover:bg-white/[0.15] text-white text-xs font-semibold">Testa</button>
+          </div>
+          <div id="renderServerFeedback" class="hidden text-[11px] leading-relaxed p-2.5 rounded-xl border"></div>
         </div>
-        <p class="text-xs text-[#9AA2B1] leading-relaxed">URL del tuo backend Render (usato quando non è impostata una chiave Gemini personale).</p>
-        <div class="flex gap-2">
-          <input id="renderApiUrlInput" type="url" placeholder="https://spesesmart-api.onrender.com" class="ios-input flex-1 px-3 !text-[14px] !min-h-[40px]">
-          <button type="button" onclick="saveRenderApiUrl()" class="h-10 px-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#05120C] text-xs font-semibold">Salva</button>
-          <button type="button" onclick="testRenderServerFromSettings()" class="h-10 px-3.5 rounded-xl bg-white/[0.09] hover:bg-white/[0.15] text-white text-xs font-semibold">Testa</button>
-        </div>
-        <div id="renderServerFeedback" class="hidden text-[11px] leading-relaxed p-2.5 rounded-xl border"></div>
-      </div>
+      </details>
 
       <!-- 4. Quick Management Links -->
       <div class="grid grid-cols-2 gap-2">
@@ -1847,7 +1853,7 @@
         <span>·</span>
         <a href="terms.html" target="_blank" class="hover:text-white underline">Termini di Servizio</a>
         <span>·</span>
-        <span>v3.1.1</span>
+        <span>v3.1.2</span>
       </div>
     </div>
   </div>
