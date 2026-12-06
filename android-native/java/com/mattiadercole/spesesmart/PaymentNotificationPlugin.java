@@ -3,6 +3,7 @@ package com.mattiadercole.spesesmart;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.provider.Settings;
 
 import com.getcapacitor.JSArray;
@@ -73,6 +74,19 @@ public class PaymentNotificationPlugin extends Plugin {
             call.resolve();
         } catch (Exception e) {
             call.reject("Impossibile aprire le impostazioni notifiche: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void openAppDetailsSettings(PluginCall call) {
+        try {
+            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            intent.setData(Uri.fromParts("package", getContext().getPackageName(), null));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Impossibile aprire Info App: " + e.getMessage());
         }
     }
 

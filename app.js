@@ -3242,6 +3242,15 @@ window.openAndroidAutoPaySettings = async function() {
   }
 };
 
+window.openAndroidAppDetailsSettings = async function() {
+  if (!window.NativeBridge?.openAppDetailsSettings) return;
+  try {
+    await window.NativeBridge.openAppDetailsSettings();
+  } catch (err) {
+    showToast(err?.message || 'Impossibile aprire Info App');
+  }
+};
+
 window.saveAndroidAutoPayPrefs = async function() {
   if (!window.NativeBridge?.setAutoPaySettings) return;
   const enabled = Boolean(document.getElementById('androidAutoPayEnabled')?.checked);

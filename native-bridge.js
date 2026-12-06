@@ -202,13 +202,26 @@ export const NativeBridge = {
       await this.initAndroidSocialLogin(webClientId);
     }
 
-    const res = await SocialLogin.login({
-      provider: 'google',
-      options: {
-        scopes: ['email', 'profile', 'https://www.googleapis.com/auth/drive.file'],
-        style: 'standard'
+    let res;
+    try {
+      res = await SocialLogin.login({
+        provider: 'google',
+        options: {
+          scopes: ['email', 'profile', 'https://www.googleapis.com/auth/drive.file'],
+          style: 'standard'
+        }
+      });
+    } catch (scopeErr) {
+      const msg = String(scopeErr?.message || scopeErr || '').toLowerCase();
+      if (msg.includes('cancel') || msg.includes('annull')) {
+        throw scopeErr;
       }
-    });
+      console.warn('Google login con scope Drive fallito, riprovo login Google base:', scopeErr);
+      res = await SocialLogin.login({
+        provider: 'google',
+        options: { style: 'standard' }
+      });
+    }
 
     const idToken = res?.result?.idToken;
     const rawAccessToken = res?.result?.accessToken?.token || (typeof res?.result?.accessToken === 'string' ? res.result.accessToken : '');
@@ -436,6 +449,14 @@ export const NativeBridge = {
     const plugin = this.getPaymentPlugin();
     if (!plugin) throw new Error('Plugin rilevamento pagamenti disponibile solo su APK Android.');
     await plugin.openPermissionSettings();
+  },
+
+  async openAppDetailsSettings() {
+    const plugin = this.getPaymentPlugin();
+    if (!plugin || typeof plugin.openAppDetailsSettings !== 'function') {
+      throw new Error('Impostazioni Info App disponibili solo su APK Android.');
+    }
+    await plugin.openAppDetailsSettings();
   },
 
   async setAutoPaySettings({ enabled, broadMode }) {

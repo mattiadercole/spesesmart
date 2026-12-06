@@ -1436,6 +1436,11 @@
         <span class="text-xs text-[#858E9E] block mt-0.5">Fotocamera o libreria immagini</span>
       </label>
 
+      <label class="mb-4 w-full h-10 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-[#DCE1EA] text-xs font-medium flex items-center justify-center gap-2 cursor-pointer transition">
+        <input id="receiptGalleryInput" type="file" accept="image/*" onchange="handleReceiptUpload(event)" class="hidden">
+        <span>Oppure scegli una foto dalla Galleria</span>
+      </label>
+
       <div class="mb-4">
         <span class="section-eyebrow block mb-2">Oppure prova un esempio</span>
         <div class="grid grid-cols-3 gap-2">
@@ -1770,9 +1775,14 @@
           </label>
         </div>
 
-        <p class="text-[11px] text-[#858E9E] leading-relaxed bg-[#12151C] p-2.5 rounded-xl border border-white/[0.06]">
-          Su Android 13+ (APK esterna), se l'accesso notifiche risulta bloccato: vai in <strong class="text-[#DCE1EA]">Impostazioni app → SpeseSmart → menu ⋮ → Consenti impostazioni con restrizioni</strong>.
-        </p>
+        <div class="bg-[#12151C] p-2.5 rounded-xl border border-white/[0.06] space-y-2">
+          <p class="text-[11px] text-[#858E9E] leading-relaxed">
+            Su Android 13+ (APK esterna), se l'accesso notifiche risulta bloccato: apri <strong class="text-[#DCE1EA]">Info App → menu ⋮ (in alto a destra) → Consenti impostazioni con restrizioni</strong>, poi attiva l'accesso notifiche.
+          </p>
+          <button type="button" onclick="openAndroidAppDetailsSettings()" class="w-full h-9 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/30 text-amber-200 font-semibold text-[11px] transition">
+            Apri Info App (Sblocca Android 13+)
+          </button>
+        </div>
 
         <div class="grid grid-cols-3 gap-1.5">
           <button type="button" onclick="simulateAndroidPayTest('Google Pay', 'Esselunga', 24.90, 'expense')" class="h-9 rounded-xl bg-[#171A21] hover:bg-[#20242E] border border-white/[0.07] text-[11px] font-medium text-[#DCE1EA] transition">Test Google Pay</button>

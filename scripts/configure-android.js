@@ -17,6 +17,7 @@ const JAVA_SRC_DIR = path.join(ROOT, 'android-native', 'java', 'com', 'mattiader
 const MANIFEST_PATH = path.join(APP_DIR, 'src', 'main', 'AndroidManifest.xml');
 const VARS_GRADLE_PATH = path.join(ANDROID_DIR, 'variables.gradle');
 const ROOT_BUILD_GRADLE_PATH = path.join(ANDROID_DIR, 'build.gradle');
+const APP_BUILD_GRADLE_PATH = path.join(APP_DIR, 'build.gradle');
 const SOCIAL_LOGIN_GRADLE_PROPS = path.join(ROOT, 'node_modules', '@capgo', 'capacitor-social-login', 'android', 'gradle.properties');
 const RES_DIR = path.join(APP_DIR, 'src', 'main', 'res');
 
@@ -34,23 +35,54 @@ for (const file of fs.readdirSync(JAVA_SRC_DIR)) {
 }
 console.log('✅ Copied native Android Java plugins.');
 
-// 2. Write MainActivity.java registering custom plugins before super.onCreate()
+// 2. Write MainActivity.java registering custom plugins and forwarding Google OAuth scope results for SocialLogin
 const mainActivityJava = `package com.mattiadercole.spesesmart;
 
+import android.content.Intent;
 import android.os.Bundle;
+import android.util.Log;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginHandle;
+import ee.forgr.capacitor.social.login.GoogleProvider;
+import ee.forgr.capacitor.social.login.ModifiedMainActivityForSocialLoginPlugin;
+import ee.forgr.capacitor.social.login.SocialLoginPlugin;
 
-public class MainActivity extends BridgeActivity {
+public class MainActivity extends BridgeActivity implements ModifiedMainActivityForSocialLoginPlugin {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(PaymentNotificationPlugin.class);
         registerPlugin(NativeVoicePlugin.class);
         super.onCreate(savedInstanceState);
     }
+
+    @Override
+    public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode >= GoogleProvider.REQUEST_AUTHORIZE_GOOGLE_MIN && requestCode < GoogleProvider.REQUEST_AUTHORIZE_GOOGLE_MAX) {
+            PluginHandle pluginHandle = getBridge().getPlugin("SocialLogin");
+            if (pluginHandle == null) {
+                Log.i("Google Activity Result", "SocialLogin login handle is null");
+                return;
+            }
+            Plugin plugin = pluginHandle.getInstance();
+            if (!(plugin instanceof SocialLoginPlugin)) {
+                Log.i("Google Activity Result", "SocialLogin plugin instance is not SocialLoginPlugin");
+                return;
+            }
+            ((SocialLoginPlugin) plugin).handleGoogleLoginIntent(requestCode, data);
+        }
+    }
+
+    @Override
+    public void IHaveModifiedTheMainActivityForTheUseWithSocialLoginPlugin() {
+        // Required marker method by @capgo/capacitor-social-login for Google custom scopes (drive.file)
+    }
 }
 `;
 fs.writeFileSync(path.join(JAVA_DST_DIR, 'MainActivity.java'), mainActivityJava, 'utf8');
-console.log('✅ Registered PaymentNotificationPlugin & NativeVoicePlugin in MainActivity.java.');
+console.log('✅ Registered plugins & ModifiedMainActivityForSocialLoginPlugin in MainActivity.java.');
 
 // 3. Patch AndroidManifest.xml
 if (fs.existsSync(MANIFEST_PATH)) {
@@ -141,6 +173,15 @@ if (fs.existsSync(ROOT_BUILD_GRADLE_PATH)) {
     fs.writeFileSync(ROOT_BUILD_GRADLE_PATH, rootBuildGradle, 'utf8');
     console.log('✅ Pinned androidx.browser:browser:1.8.0 in android/build.gradle.');
   }
+}
+
+// 4d. Set versionCode 310 & versionName "3.1.0-beta" in android/app/build.gradle
+if (fs.existsSync(APP_BUILD_GRADLE_PATH)) {
+  let appGradle = fs.readFileSync(APP_BUILD_GRADLE_PATH, 'utf8');
+  appGradle = appGradle.replace(/versionCode\s+\d+/, 'versionCode 310');
+  appGradle = appGradle.replace(/versionName\s+"[^"]+"/, 'versionName "3.1.0-beta"');
+  fs.writeFileSync(APP_BUILD_GRADLE_PATH, appGradle, 'utf8');
+  console.log('✅ Set versionCode=310 & versionName="3.1.0-beta" in android/app/build.gradle.');
 }
 
 // 5. Apply Obsidian dark system bars theme
