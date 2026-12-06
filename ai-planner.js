@@ -26,6 +26,33 @@ const WANT_CATEGORIES = ['Ristoranti & Bar', 'Svago & Hobby', 'Shopping', 'Altro
 
 export function computeHealthyBudgetScore(state, monthTxs = null, monthMeta = null) {
   const txs = Array.isArray(monthTxs) ? monthTxs : (state.transactions || []);
+
+  if (txs.length === 0) {
+    return {
+      hasData: false,
+      score: 0,
+      grade: 'Nessun dato',
+      color: '#5F6777',
+      badgeClass: 'bg-white/[0.06] text-[#8A92A3] border-white/[0.1]',
+      metrics: {
+        totalIncome: 0, totalExpense: 0, netSavings: 0, savingsRate: 0,
+        needsPct: 0, wantsPct: 0, recurringExpense: 0, recurringRatio: 0,
+        microExpensesCount: 0, microExpensesTotal: 0, avgDailySpend: 0
+      },
+      pillars: [
+        { name: 'Tasso di Risparmio', score: 0, max: 35, detail: 'Nessun dato' },
+        { name: 'Equilibrio 50/30/20', score: 0, max: 25, detail: 'Nessun dato' },
+        { name: 'Ritmo di Spesa', score: 0, max: 20, detail: 'Nessun dato' },
+        { name: 'Controllo Fisse & Micro', score: 0, max: 20, detail: 'Nessun dato' }
+      ],
+      insights: [],
+      wrapped: {
+        topCategory: 'Nessuna', topCategoryAmount: 0, peakDay: '-', peakDayAmount: 0,
+        netSavings: 0, savingsRate: 0, avgDailySpend: 0, txCount: 0
+      }
+    };
+  }
+
   let totalIncome = 0;
   let totalExpense = 0;
   let needsTotal = 0;
@@ -58,49 +85,45 @@ export function computeHealthyBudgetScore(state, monthTxs = null, monthMeta = nu
   });
 
   const netSavings = totalIncome - totalExpense;
-  const savingsRate = totalIncome > 0 ? Math.max(-100, (netSavings / totalIncome) * 100) : 0;
+  const savingsRate = totalIncome > 0 ? Math.max(-100, (netSavings / totalIncome) * 100) : (totalExpense > 0 ? -100 : 0);
 
-  // Pillar 1: Savings Rate (max 35 pts)
   let savingsScore = 0;
-  if (totalIncome === 0 && totalExpense === 0) savingsScore = 20;
-  else if (savingsRate >= 25) savingsScore = 35;
-  else if (savingsRate >= 20) savingsScore = 31;
-  else if (savingsRate >= 10) savingsScore = 22;
-  else if (savingsRate > 0) savingsScore = 14;
-  else savingsScore = 4;
+  if (savingsRate > 0) {
+    savingsScore = Math.min(35, Math.max(2, Math.round((savingsRate / 40) * 35)));
+  } else {
+    savingsScore = totalExpense > 0 ? 2 : 0;
+  }
 
-  // Pillar 2: 50/30/20 Balance (max 25 pts)
-  const needsPct = totalIncome > 0 ? (needsTotal / totalIncome) * 100 : 0;
-  const wantsPct = totalIncome > 0 ? (wantsTotal / totalIncome) * 100 : 0;
+  const needsPct = totalIncome > 0 ? (needsTotal / totalIncome) * 100 : (totalExpense > 0 ? 100 : 0);
+  const wantsPct = totalIncome > 0 ? (wantsTotal / totalIncome) * 100 : (totalExpense > 0 ? 100 : 0);
   let balanceScore = 25;
-  if (needsPct > 55) balanceScore -= Math.min(12, Math.round((needsPct - 55) * 0.5));
-  if (wantsPct > 30) balanceScore -= Math.min(13, Math.round((wantsPct - 30) * 0.6));
-  balanceScore = Math.max(4, balanceScore);
+  if (needsPct > 45) balanceScore -= Math.min(12, Math.round((needsPct - 45) * 0.45));
+  if (wantsPct > 15) balanceScore -= Math.min(13, Math.round((wantsPct - 15) * 0.5));
+  balanceScore = Math.max(3, Math.round(balanceScore));
 
-  // Pillar 3: Burn Rate vs Day of Month (max 20 pts)
   const today = new Date();
   const refYear = monthMeta ? monthMeta.year : today.getFullYear();
   const refMonth = monthMeta ? monthMeta.month : today.getMonth();
   const daysInMonth = new Date(refYear, refMonth + 1, 0).getDate();
   const isPastMonth = monthMeta ? monthMeta.isPastMonth : false;
   const elapsedDays = isPastMonth ? daysInMonth : Math.max(1, today.getDate());
-  const expectedSpendRatio = elapsedDays / daysInMonth;
-  const actualSpendRatio = totalIncome > 0 ? totalExpense / totalIncome : (totalExpense > 0 ? 1 : 0);
+  const expectedSpendRatio = isPastMonth ? 0.75 : (elapsedDays / daysInMonth);
+  const actualSpendRatio = totalIncome > 0 ? totalExpense / totalIncome : (totalExpense > 0 ? 1.2 : 0);
 
   let burnScore = 20;
-  if (actualSpendRatio > expectedSpendRatio + 0.25) burnScore = 8;
-  else if (actualSpendRatio > expectedSpendRatio + 0.12) burnScore = 14;
-  else if (actualSpendRatio > 0.9) burnScore = 6;
+  if (actualSpendRatio > expectedSpendRatio) {
+    const excessRatio = actualSpendRatio - expectedSpendRatio;
+    burnScore = Math.max(3, Math.round(20 - excessRatio * 30));
+  } else if (actualSpendRatio > 0.5) {
+    burnScore = Math.max(12, Math.round(20 - (actualSpendRatio - 0.5) * 14));
+  }
 
-  // Pillar 4: Fixed & Micro-Expense Control (max 20 pts)
-  const recurringRatio = totalIncome > 0 ? (recurringExpense / totalIncome) * 100 : 0;
+  const recurringRatio = totalIncome > 0 ? (recurringExpense / totalIncome) * 100 : (recurringExpense > 0 ? 100 : 0);
   const microRatio = totalExpense > 0 ? (microExpensesTotal / totalExpense) * 100 : 0;
   let controlScore = 20;
-  if (recurringRatio > 50) controlScore -= 8;
-  else if (recurringRatio > 40) controlScore -= 4;
-  if (microRatio > 20) controlScore -= 7;
-  else if (microRatio > 12) controlScore -= 3;
-  controlScore = Math.max(4, controlScore);
+  if (recurringRatio > 30) controlScore -= Math.min(11, Math.round((recurringRatio - 30) * 0.35));
+  if (microRatio > 8) controlScore -= Math.min(9, Math.round((microRatio - 8) * 0.45));
+  controlScore = Math.max(3, Math.round(controlScore));
 
   const score = Math.max(0, Math.min(100, Math.round(savingsScore + balanceScore + burnScore + controlScore)));
 
@@ -264,6 +287,7 @@ export function computeHealthyBudgetScore(state, monthTxs = null, monthMeta = nu
   const avgDailySpend = totalExpense / Math.max(1, elapsedDays);
 
   return {
+    hasData: true,
     score,
     grade,
     color,
@@ -303,12 +327,22 @@ export function computeHealthyBudgetScore(state, monthTxs = null, monthMeta = nu
 
 export const AI_PROXY_ENDPOINT = '/api/ai-coach';
 
+function getAiEndpointAndHeaders() {
+  const baseUrl = window.NativeBridge?.getApiBaseUrl ? window.NativeBridge.getApiBaseUrl() : '';
+  const url = baseUrl ? `${baseUrl}/api/ai-coach` : AI_PROXY_ENDPOINT;
+  const headers = { 'Content-Type': 'application/json' };
+  const token = window.NativeBridge?.getAuthToken ? window.NativeBridge.getAuthToken() : '';
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  return { url, headers };
+}
+
 export async function scanReceiptImage(imageBase64, mimeType, fileName, categories) {
   const catNames = (categories?.expense || []).map(c => c.name);
+  const { url, headers } = getAiEndpointAndHeaders();
   try {
-    const res = await fetch(AI_PROXY_ENDPOINT, {
+    const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         action: 'receipt',
         imageBase64,
@@ -319,8 +353,12 @@ export async function scanReceiptImage(imageBase64, mimeType, fileName, categori
     if (res.ok) {
       const data = await res.json();
       if (data && data.amount > 0) return data;
+    } else if (res.status === 401 || res.status === 429) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || (res.status === 401 ? 'Accedi con Apple o Google per usare la scansione OCR.' : 'Limite giornaliero AI raggiunto.'));
     }
   } catch (err) {
+    if (err.message && (err.message.includes('Accedi') || err.message.includes('Limite'))) throw err;
     console.info('Proxy OCR non raggiungibile (uso simulazione locale):', err.message);
   }
 
@@ -337,6 +375,7 @@ export async function scanReceiptImage(imageBase64, mimeType, fileName, categori
 export async function answerFinancialQuestion(question, state, monthTxs = null, monthMeta = null) {
   const analysis = computeHealthyBudgetScore(state, monthTxs, monthMeta);
   const { metrics, wrapped } = analysis;
+  const { url, headers } = getAiEndpointAndHeaders();
 
   try {
     const anonymizedSummary = {
@@ -355,9 +394,9 @@ export async function answerFinancialQuestion(question, state, monthTxs = null, 
       valore_portafoglio: (state.investments || []).reduce((s, a) => s + a.quantity * a.currentPrice, 0)
     };
 
-    const res = await fetch(AI_PROXY_ENDPOINT, {
+    const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         action: 'chat',
         question,
@@ -367,6 +406,12 @@ export async function answerFinancialQuestion(question, state, monthTxs = null, 
     if (res.ok) {
       const data = await res.json();
       if (data?.text) return { text: data.text, source: data.source || 'SpeseSmart Cloud AI' };
+    } else if (res.status === 401 || res.status === 429) {
+      const err = await res.json().catch(() => ({}));
+      return {
+        text: err.message || (res.status === 401 ? 'Accedi con Apple o Google dal pulsante Account in alto per usare il Consulente Cloud AI.' : 'Hai raggiunto il limite giornaliero di richieste AI.'),
+        source: 'SpeseSmart Cloud AI'
+      };
     }
   } catch (err) {
     console.info('Proxy AI offline/statico, uso motore locale:', err.message);

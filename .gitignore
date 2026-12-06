@@ -1,0 +1,10 @@
+node_modules/
+server/node_modules/
+www/
+ios/
+.env
+server/.env
+.DS_Store
+*.p12
+*.mobileprovision
+*.p8

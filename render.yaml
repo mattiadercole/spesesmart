@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: spesesmart-api
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APPLE_BUNDLE_ID
+        value: com.mattiadercole.spesesmart
+      - key: FREE_DAILY_AI_LIMIT
+        value: "5"
+      - key: PRO_DAILY_AI_LIMIT
+        value: "60"
+      - key: ALLOW_GUEST_AI
+        value: "false"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: GOOGLE_CLIENT_IDS
+        sync: false
+      - key: REVENUECAT_WEBHOOK_SECRET
+        sync: false
