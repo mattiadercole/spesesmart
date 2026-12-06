@@ -2933,6 +2933,7 @@ window.saveRenderApiUrl = function() {
   const val = document.getElementById('renderApiUrlInput')?.value || '';
   if (window.NativeBridge) {
     window.NativeBridge.setApiBaseUrl(val);
+    if (typeof updateGeminiKeyBadge === 'function') updateGeminiKeyBadge();
     showToast(val.trim() ? 'URL Server Render salvato' : 'URL Server Render rimosso');
   }
 };
@@ -3058,18 +3059,77 @@ window.importICloudBackup = function(event) {
 // ==========================================================
 // PLATFORM UI (ANDROID CLEANUP), GEMINI API KEY & AUTO-PAY
 // ==========================================================
+function showInlineFeedback(boxId, message, tone = 'ok') {
+  const el = document.getElementById(boxId);
+  if (!el) return;
+  if (!message) {
+    el.classList.add('hidden');
+    el.innerText = '';
+    return;
+  }
+  const palette = {
+    ok: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300',
+    warn: 'bg-amber-400/10 border-amber-400/30 text-amber-200',
+    err: 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+  }[tone] || 'bg-white/[0.06] border-white/[0.12] text-[#DCE1EA]';
+  el.className = `text-[11px] leading-relaxed p-2.5 rounded-xl border ${palette}`;
+  el.innerText = message;
+  el.classList.remove('hidden');
+}
+
 function updateGeminiKeyBadge() {
   const badge = document.getElementById('geminiKeyStatusBadge');
   const key = window.AIPlanner?.getDirectGeminiApiKey ? window.AIPlanner.getDirectGeminiApiKey() : '';
-  if (!badge) return;
-  if (key) {
-    badge.innerText = 'Attiva (Test Locale)';
-    badge.className = 'text-[11px] text-emerald-400 font-semibold';
-  } else {
-    badge.innerText = 'Non impostata';
-    badge.className = 'text-[11px] text-[#9AA2B1] font-semibold';
+  const renderUrl = window.NativeBridge?.getApiBaseUrl ? window.NativeBridge.getApiBaseUrl() : '';
+
+  if (badge) {
+    if (key) {
+      badge.innerText = 'Attiva (Chiave Personale)';
+      badge.className = 'text-[11px] text-emerald-400 font-semibold';
+    } else {
+      badge.innerText = 'Non impostata';
+      badge.className = 'text-[11px] text-[#9AA2B1] font-semibold';
+    }
+  }
+
+  const dot = document.getElementById('coachAiStatusDot');
+  const statusText = document.getElementById('coachAiStatusText');
+  const connectBtn = document.getElementById('coachConnectAiBtn');
+  if (dot && statusText && connectBtn) {
+    if (key) {
+      dot.className = 'w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0';
+      statusText.innerText = 'Gemini AI Personale attiva';
+      connectBtn.innerText = 'Configura';
+      connectBtn.className = 'h-7 px-3 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] text-[#DCE1EA] text-[11px] font-semibold flex-shrink-0 transition';
+    } else if (renderUrl) {
+      dot.className = 'w-2 h-2 rounded-full bg-sky-400 flex-shrink-0';
+      statusText.innerText = 'Server Render collegato';
+      connectBtn.innerText = 'Impostazioni';
+      connectBtn.className = 'h-7 px-3 rounded-full bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-[11px] font-semibold flex-shrink-0 transition';
+    } else {
+      dot.className = 'w-2 h-2 rounded-full bg-amber-400 flex-shrink-0';
+      statusText.innerText = 'Motore Locale · Nessuna AI collegata';
+      connectBtn.innerText = 'Collega AI';
+      connectBtn.className = 'h-7 px-3 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold flex-shrink-0 transition';
+    }
+  }
+
+  const webHint = document.getElementById('webAiHintBox');
+  if (webHint) {
+    const isNative = Boolean(window.NativeBridge?.isNative && window.NativeBridge.isNative());
+    webHint.classList.toggle('hidden', isNative);
   }
 }
+
+window.openAiSettingsFocus = function() {
+  openSettingsModal();
+  setTimeout(() => {
+    const card = document.getElementById('settingsGeminiKeyCard');
+    const input = document.getElementById('geminiApiKeyInput');
+    card?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => input?.focus(), 220);
+  }, 140);
+};
 
 window.applyPlatformUI = function() {
   updateGeminiKeyBadge();
@@ -3124,7 +3184,12 @@ window.saveGeminiApiKey = function() {
   if (!input || !window.AIPlanner?.setDirectGeminiApiKey) return;
   const saved = window.AIPlanner.setDirectGeminiApiKey(input.value);
   updateGeminiKeyBadge();
-  showToast(saved ? 'Chiave Gemini API salvata sul dispositivo' : 'Chiave Gemini rimossa');
+  showInlineFeedback(
+    'geminiTestFeedback',
+    saved ? 'Chiave salvata nel dispositivo. Premi "Testa" per verificare la connessione live.' : 'Chiave Gemini rimossa.',
+    saved ? 'ok' : 'warn'
+  );
+  showToast(saved ? 'Chiave Gemini API salvata' : 'Chiave Gemini rimossa');
 };
 
 window.clearGeminiApiKey = function() {
@@ -3132,6 +3197,7 @@ window.clearGeminiApiKey = function() {
   if (input) input.value = '';
   if (window.AIPlanner?.setDirectGeminiApiKey) window.AIPlanner.setDirectGeminiApiKey('');
   updateGeminiKeyBadge();
+  showInlineFeedback('geminiTestFeedback', 'Chiave Gemini rimossa dal dispositivo.', 'warn');
   showToast('Chiave Gemini rimossa');
 };
 
@@ -3140,17 +3206,42 @@ window.testGeminiKeyFromSettings = async function() {
   const candidate = (input?.value || '').trim();
   if (!window.AIPlanner?.testDirectGeminiApiKey) return;
   if (!candidate) {
+    showInlineFeedback('geminiTestFeedback', 'Incolla prima la tua chiave API di Google AI Studio (AIzaSy...).', 'warn');
     showToast('Incolla prima la tua chiave Gemini API');
     return;
   }
+  showInlineFeedback('geminiTestFeedback', 'Verifica connessione Gemini in corso...', 'warn');
   showToast('Verifica connessione Gemini in corso...');
   const res = await window.AIPlanner.testDirectGeminiApiKey(candidate);
   if (res.ok) {
     window.AIPlanner.setDirectGeminiApiKey(candidate);
     updateGeminiKeyBadge();
-    showToast(`Chiave Gemini valida! Modello attivo: ${res.model}`);
+    const okMsg = `Connessione riuscita! Modello attivo: ${res.model}`;
+    showInlineFeedback('geminiTestFeedback', okMsg, 'ok');
+    showToast(`Chiave Gemini valida (${res.model})`);
   } else {
-    showToast(res.error || 'Chiave Gemini non valida');
+    const errMsg = res.error || 'Chiave Gemini non valida';
+    showInlineFeedback('geminiTestFeedback', errMsg, 'err');
+    showToast(errMsg);
+  }
+};
+
+window.testRenderServerFromSettings = async function() {
+  const input = document.getElementById('renderApiUrlInput');
+  const candidate = (input?.value || '').trim();
+  if (!window.AIPlanner?.testRenderServerHealth) return;
+  showInlineFeedback('renderServerFeedback', 'Verifica server Render (/api/health)...', 'warn');
+  const res = await window.AIPlanner.testRenderServerHealth(candidate);
+  if (res.ok) {
+    if (window.NativeBridge && candidate) {
+      window.NativeBridge.setApiBaseUrl(candidate);
+      updateGeminiKeyBadge();
+    }
+    showInlineFeedback('renderServerFeedback', res.message, res.aiConfigured ? 'ok' : 'warn');
+    showToast(res.message);
+  } else {
+    showInlineFeedback('renderServerFeedback', res.message, 'err');
+    showToast(res.message);
   }
 };
 

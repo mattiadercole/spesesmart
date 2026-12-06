@@ -245,8 +245,38 @@ app.post('/api/webhooks/revenuecat', (req, res) => {
 });
 
 // ==========================================================
-// SECURE AI PROXY: GEMINI 2.0 FLASH (Chat + Vision OCR)
+// SECURE AI PROXY: GEMINI FLASH CASCADE (Chat + Vision OCR)
 // ==========================================================
+const SERVER_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-2.5-flash'];
+
+function extractServerGeminiText(data) {
+  const parts = data?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts) || parts.length === 0) return '';
+  const nonThought = parts.filter(p => !p.thought && typeof p.text === 'string').map(p => p.text).join('').trim();
+  if (nonThought) return nonThought;
+  return parts.filter(p => typeof p.text === 'string').map(p => p.text).join('').trim();
+}
+
+async function callServerGemini(apiKey, bodyPayload) {
+  for (const model of SERVER_GEMINI_MODELS) {
+    const geminiRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyPayload)
+      }
+    );
+    if (geminiRes.ok) {
+      const data = await geminiRes.json();
+      return { ok: true, data, model };
+    }
+    if (geminiRes.status === 404) continue;
+    return { ok: false, status: geminiRes.status };
+  }
+  return { ok: false, status: 404 };
+}
+
 app.post('/api/ai-coach', checkIpBurst, authenticateJWT, async (req, res) => {
   if (!GEMINI_API_KEY) {
     return res.status(503).json({
@@ -282,30 +312,22 @@ app.post('/api/ai-coach', checkIpBurst, authenticateJWT, async (req, res) => {
         `Domanda utente: "${question}"`
       ].join('\n');
 
-      const geminiRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.45, maxOutputTokens: 320 }
-          })
-        }
-      );
+      const geminiResult = await callServerGemini(GEMINI_API_KEY, {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.45, maxOutputTokens: 1024 }
+      });
 
-      if (!geminiRes.ok) {
+      if (!geminiResult.ok) {
         return res.status(502).json({ error: 'UPSTREAM_ERROR', message: 'Errore temporaneo del servizio Gemini AI.' });
       }
 
-      const data = await geminiRes.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      const text = extractServerGeminiText(geminiResult.data);
       if (!text) return res.status(502).json({ error: 'EMPTY_RESPONSE' });
 
       dailyQuotaUsage.set(quota.key, quota.used + 1);
       return res.status(200).json({
         text,
-        source: 'SpeseSmart Cloud AI',
+        source: `SpeseSmart Cloud AI (${geminiResult.model})`,
         quotaRemaining: Math.max(0, quota.limit - (quota.used + 1))
       });
     }
@@ -329,29 +351,21 @@ Estrai esclusivamente un oggetto JSON valido con questa struttura esatta (senza 
 }
 Se la data non è leggibile usa la data odierna. L'importo deve essere un numero decimale con il punto.`;
 
-      const geminiRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: ocrPrompt },
-                { inlineData: { mimeType: mimeType || 'image/jpeg', data: imageBase64 } }
-              ]
-            }],
-            generationConfig: { temperature: 0.1, maxOutputTokens: 200, responseMimeType: 'application/json' }
-          })
-        }
-      );
+      const geminiResult = await callServerGemini(GEMINI_API_KEY, {
+        contents: [{
+          parts: [
+            { text: ocrPrompt },
+            { inlineData: { mimeType: mimeType || 'image/jpeg', data: imageBase64 } }
+          ]
+        }],
+        generationConfig: { temperature: 0.1, maxOutputTokens: 1024, responseMimeType: 'application/json' }
+      });
 
-      if (!geminiRes.ok) {
+      if (!geminiResult.ok) {
         return res.status(502).json({ error: 'UPSTREAM_OCR_ERROR', message: 'Errore temporaneo OCR.' });
       }
 
-      const data = await geminiRes.json();
-      const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const rawJson = extractServerGeminiText(geminiResult.data) || '{}';
       const parsed = JSON.parse(rawJson.replace(/```json|```/g, '').trim());
 
       dailyQuotaUsage.set(quota.key, quota.used + 1);
@@ -360,7 +374,7 @@ Se la data non è leggibile usa la data odierna. L'importo deve essere un numero
         amount: parseFloat(parsed.amount) || 0,
         date: parsed.date || getTodayUTC(),
         category: parsed.category || 'Altro',
-        source: 'SpeseSmart Vision OCR',
+        source: `SpeseSmart Vision OCR (${geminiResult.model})`,
         quotaRemaining: Math.max(0, quota.limit - (quota.used + 1))
       });
     }
