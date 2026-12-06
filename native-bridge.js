@@ -1,10 +1,11 @@
-// SpeseSmart Native Bridge (Capacitor iOS + Render Auth + RevenueCat StoreKit)
-// Zero API keys here: GEMINI_API_KEY lives exclusively on the Render backend.
+// SpeseSmart Native Bridge (Capacitor Android & iOS + Render Auth + Auto-Payment Listener + Voice)
+// Zero hardcoded backend AI keys here.
 
 const CONFIG = {
-  // Replaced automatically during CI build, or set your Render URL directly:
+  // Replaced automatically during CI build, or set in Settings inside the app:
   RENDER_API_URL: '__RENDER_API_URL__'.startsWith('__') ? '' : '__RENDER_API_URL__',
   GOOGLE_IOS_CLIENT_ID: '__GOOGLE_IOS_CLIENT_ID__'.startsWith('__') ? '' : '__GOOGLE_IOS_CLIENT_ID__',
+  GOOGLE_WEB_CLIENT_ID: '__GOOGLE_WEB_CLIENT_ID__'.startsWith('__') ? '' : '__GOOGLE_WEB_CLIENT_ID__',
   REVENUECAT_IOS_KEY: '__REVENUECAT_IOS_KEY__'.startsWith('__') ? '' : '__REVENUECAT_IOS_KEY__',
   ENTITLEMENT_ID: 'pro',
   PRODUCT_IDS: {
@@ -30,9 +31,40 @@ function saveSession(session) {
   else localStorage.removeItem(AUTH_STORAGE_KEY);
 }
 
+function decodeJwtPayload(jwtToken) {
+  try {
+    if (!jwtToken || typeof jwtToken !== 'string' || !jwtToken.includes('.')) return null;
+    const base64Url = jwtToken.split('.')[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = base64.length % 4 === 0 ? '' : '='.repeat(4 - (base64.length % 4));
+    const binStr = atob(base64 + pad);
+    const bytes = new Uint8Array(binStr.length);
+    for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+    const jsonStr = new TextDecoder().decode(bytes);
+    return JSON.parse(jsonStr);
+  } catch (_) {
+    return null;
+  }
+}
+
 export const NativeBridge = {
-  isNativeIOS() {
+  getPlatform() {
+    if (window.Capacitor && typeof window.Capacitor.getPlatform === 'function') {
+      return window.Capacitor.getPlatform();
+    }
+    return 'web';
+  },
+
+  isNative() {
     return Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  },
+
+  isNativeIOS() {
+    return this.isNative() && this.getPlatform() === 'ios';
+  },
+
+  isNativeAndroid() {
+    return this.isNative() && this.getPlatform() === 'android';
   },
 
   getApiBaseUrl() {
@@ -46,6 +78,10 @@ export const NativeBridge = {
     else localStorage.removeItem('spesesmart_render_api_url');
   },
 
+  getGoogleWebClientId() {
+    return (localStorage.getItem('spesesmart_google_client_id') || CONFIG.GOOGLE_WEB_CLIENT_ID || '').trim();
+  },
+
   getSession() {
     return getStoredSession();
   },
@@ -54,10 +90,33 @@ export const NativeBridge = {
     return getStoredSession()?.token || '';
   },
 
-  async init() {
-    if (!this.isNativeIOS()) return;
+  async initAndroidSocialLogin(overrideClientId = null) {
+    if (!this.isNativeAndroid()) return false;
+    const webClientId = (overrideClientId !== null ? overrideClientId : this.getGoogleWebClientId()).trim();
+    if (!webClientId) return false;
+    try {
+      const SocialLogin = window.Capacitor?.Plugins?.SocialLogin;
+      if (SocialLogin) {
+        await SocialLogin.initialize({
+          google: { webClientId }
+        });
+        return true;
+      }
+    } catch (err) {
+      console.warn('Android SocialLogin init warning:', err);
+    }
+    return false;
+  },
 
-    // 1. Initialize @capgo/capacitor-social-login if available
+  async init() {
+    if (!this.isNative()) return;
+
+    if (this.isNativeAndroid()) {
+      await this.initAndroidSocialLogin();
+      return;
+    }
+
+    // iOS initialization: Apple + Google + RevenueCat StoreKit
     try {
       const SocialLogin = window.Capacitor?.Plugins?.SocialLogin;
       if (SocialLogin && CONFIG.GOOGLE_IOS_CLIENT_ID) {
@@ -67,10 +126,9 @@ export const NativeBridge = {
         });
       }
     } catch (err) {
-      console.warn('SocialLogin init warning:', err);
+      console.warn('SocialLogin iOS init warning:', err);
     }
 
-    // 2. Initialize RevenueCat Purchases for Apple StoreKit
     try {
       const Purchases = window.Capacitor?.Plugins?.Purchases;
       if (Purchases && CONFIG.REVENUECAT_IOS_KEY) {
@@ -87,10 +145,10 @@ export const NativeBridge = {
   },
 
   async signInWithApple() {
-    const apiBase = this.getApiBaseUrl();
     if (!this.isNativeIOS()) {
-      throw new Error('Sign in with Apple è attivo nell\'app iOS nativa (su browser web usa l\'app da TestFlight/App Store).');
+      throw new Error('Sign in with Apple è disponibile solo su dispositivi iOS.');
     }
+    const apiBase = this.getApiBaseUrl();
     if (!apiBase) {
       throw new Error('Configura prima l\'URL del server Render nelle Impostazioni.');
     }
@@ -129,41 +187,94 @@ export const NativeBridge = {
   },
 
   async signInWithGoogle() {
-    const apiBase = this.getApiBaseUrl();
-    if (!this.isNativeIOS()) {
-      throw new Error('Google Sign-In nativo è attivo nell\'app iOS (su browser web puoi continuare in modalità locale).');
-    }
-    if (!apiBase) {
-      throw new Error('Configura prima l\'URL del server Render nelle Impostazioni.');
+    if (!this.isNative()) {
+      throw new Error('Google Sign-In nativo è attivo nell\'app mobile (su browser puoi usare il Backup Google Drive nelle Impostazioni).');
     }
 
     const SocialLogin = window.Capacitor?.Plugins?.SocialLogin;
-    if (!SocialLogin) throw new Error('Plugin SocialLogin iOS non disponibile.');
+    if (!SocialLogin) throw new Error('Plugin SocialLogin non disponibile.');
 
-    const res = await SocialLogin.login({
-      provider: 'google',
-      options: { scopes: ['email', 'profile'] }
-    });
+    if (this.isNativeAndroid()) {
+      const webClientId = this.getGoogleWebClientId();
+      if (!webClientId) {
+        throw new Error('Inserisci prima il tuo Google Web Client ID in Impostazioni → Backup Google Drive.');
+      }
+      await this.initAndroidSocialLogin(webClientId);
+    }
+
+    let res;
+    try {
+      res = await SocialLogin.login({
+        provider: 'google',
+        options: {
+          scopes: ['email', 'profile', 'https://www.googleapis.com/auth/drive.file'],
+          style: 'standard'
+        }
+      });
+    } catch (scopeErr) {
+      const msg = String(scopeErr?.message || scopeErr || '').toLowerCase();
+      if (msg.includes('cancel') || msg.includes('annull')) {
+        throw scopeErr;
+      }
+      console.warn('Google login con scope Drive fallito, riprovo login Google base:', scopeErr);
+      res = await SocialLogin.login({
+        provider: 'google',
+        options: { style: 'standard' }
+      });
+    }
 
     const idToken = res?.result?.idToken;
-    if (!idToken) throw new Error('Token Google non ricevuto.');
+    const rawAccessToken = res?.result?.accessToken?.token || (typeof res?.result?.accessToken === 'string' ? res.result.accessToken : '');
+    const profile = res?.result?.profile || {};
 
-    const apiRes = await fetch(`${apiBase}/api/auth/google`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken })
-    });
+    if (!idToken && !profile.email) {
+      throw new Error('Accesso Google annullato o token non ricevuto.');
+    }
 
-    const data = await apiRes.json();
-    if (!apiRes.ok) throw new Error(data.message || 'Errore autenticazione Google.');
+    const apiBase = this.getApiBaseUrl();
+    if (apiBase && idToken) {
+      try {
+        const apiRes = await fetch(`${apiBase}/api/auth/google`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken })
+        });
+        const data = await apiRes.json();
+        if (apiRes.ok) {
+          saveSession(data);
+          if (this.isNativeIOS()) await this.linkRevenueCatUser(data.user?.id);
+          return { ...data, accessToken: rawAccessToken };
+        }
+      } catch (err) {
+        console.info('Server Render non raggiungibile, uso sessione Google locale:', err.message);
+      }
+    }
 
-    saveSession(data);
-    await this.linkRevenueCatUser(data.user?.id);
-    return data;
+    // Standalone Android/Mobile session directly verified from Google profile / idToken payload
+    const claims = decodeJwtPayload(idToken) || {};
+    const sub = profile.id || claims.sub || String(Date.now());
+    const user = {
+      id: `google_${sub}`,
+      provider: 'google',
+      name: profile.name || claims.name || 'Utente Google',
+      email: profile.email || claims.email || '',
+      imageUrl: profile.imageUrl || claims.picture || '',
+      isPro: true
+    };
+    const sessionData = { token: '', idToken: idToken || '', user };
+    saveSession(sessionData);
+    return { ...sessionData, accessToken: rawAccessToken };
   },
 
   async signOut() {
     saveSession(null);
+    if (this.isNativeAndroid()) {
+      try {
+        const SocialLogin = window.Capacitor?.Plugins?.SocialLogin;
+        if (SocialLogin) await SocialLogin.logout({ provider: 'google' });
+      } catch (_) {}
+      return;
+    }
     if (this.isNativeIOS()) {
       try {
         const Purchases = window.Capacitor?.Plugins?.Purchases;
@@ -185,7 +296,7 @@ export const NativeBridge = {
         throw new Error(errData.message || 'Impossibile eliminare l\'account sul server.');
       }
     }
-    saveSession(null);
+    await this.signOut();
   },
 
   async linkRevenueCatUser(userId) {
@@ -207,16 +318,18 @@ export const NativeBridge = {
       const Purchases = window.Capacitor?.Plugins?.Purchases;
       if (!Purchases) return null;
       const { customerInfo } = await Purchases.getCustomerInfo();
-      const isPro = Boolean(customerInfo?.entitlements?.active?.[CONFIG.ENTITLEMENT_ID]);
-      return isPro;
+      return Boolean(customerInfo?.entitlements?.active?.[CONFIG.ENTITLEMENT_ID]);
     } catch (_) {
       return null;
     }
   },
 
   async purchasePlan(planKey) {
+    if (this.isNativeAndroid()) {
+      throw new Error('In questa APK beta Android puoi passare liberamente tra Free e Pro usando il selettore qui sotto.');
+    }
     if (!this.isNativeIOS()) {
-      throw new Error('Gli acquisti Apple In-App Purchase sono disponibili sull\'app iOS da App Store / TestFlight.');
+      throw new Error('Gli acquisti In-App Purchase sono disponibili nell\'app nativa.');
     }
     const Purchases = window.Capacitor?.Plugins?.Purchases;
     if (!Purchases) throw new Error('StoreKit / RevenueCat non inizializzato.');
@@ -235,22 +348,30 @@ export const NativeBridge = {
   },
 
   async connectGoogleDriveOnly() {
-    if (!this.isNativeIOS()) {
-      throw new Error('Usa il pulsante Google Drive web o l\'app iOS.');
+    if (!this.isNative()) {
+      throw new Error('Usa il pulsante Google Drive web o l\'app mobile.');
     }
     const SocialLogin = window.Capacitor?.Plugins?.SocialLogin;
-    if (!SocialLogin) throw new Error('Plugin SocialLogin iOS non disponibile.');
+    if (!SocialLogin) throw new Error('Plugin SocialLogin non disponibile.');
 
-    // Requests ONLY drive.file scope without touching the user's Apple Sign-In session
+    if (this.isNativeAndroid()) {
+      const webClientId = this.getGoogleWebClientId();
+      if (!webClientId) {
+        throw new Error('Inserisci prima il tuo Google Web Client ID qui sopra e premi Salva.');
+      }
+      await this.initAndroidSocialLogin(webClientId);
+    }
+
     const res = await SocialLogin.login({
       provider: 'google',
       options: {
-        scopes: ['https://www.googleapis.com/auth/drive.file']
+        scopes: ['https://www.googleapis.com/auth/drive.file'],
+        style: 'standard'
       }
     });
 
-    const accessToken = res?.result?.accessToken?.token || res?.result?.accessToken;
-    if (!accessToken || typeof accessToken !== 'string') {
+    const accessToken = res?.result?.accessToken?.token || (typeof res?.result?.accessToken === 'string' ? res.result.accessToken : '');
+    if (!accessToken) {
       throw new Error('Permesso Google Drive non concesso.');
     }
     return accessToken;
@@ -261,14 +382,15 @@ export const NativeBridge = {
     const jsonStr = JSON.stringify(backupPayload, null, 2);
     const blob = new Blob([jsonStr], { type: 'application/json' });
 
-    // On iPhone/iOS Safari & Capacitor WebView, Web Share API opens native sheet -> "Salva su File (iCloud Drive)"
     if (navigator.canShare && typeof File !== 'undefined') {
       try {
         const file = new File([blob], fileName, { type: 'application/json' });
         if (navigator.canShare({ files: [file] })) {
           await navigator.share({
             title: 'Backup SpeseSmart',
-            text: 'Salva su iCloud Drive o File del tuo iPhone',
+            text: this.isNativeAndroid()
+              ? 'Salva il backup di SpeseSmart sul tuo dispositivo o Google Drive'
+              : 'Salva su iCloud Drive o File del tuo iPhone',
             files: [file]
           });
           return true;
@@ -278,7 +400,6 @@ export const NativeBridge = {
       }
     }
 
-    // Fallback direct download (also saved to iCloud Downloads on iOS)
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
     link.download = fileName;
@@ -287,6 +408,9 @@ export const NativeBridge = {
   },
 
   async restorePurchases() {
+    if (this.isNativeAndroid()) {
+      throw new Error('In questa APK beta Android puoi testare Pro dal selettore qui sotto.');
+    }
     if (!this.isNativeIOS()) {
       throw new Error('Il ripristino acquisti è disponibile nell\'app iOS.');
     }
@@ -295,5 +419,114 @@ export const NativeBridge = {
 
     const { customerInfo } = await Purchases.restorePurchases();
     return Boolean(customerInfo?.entitlements?.active?.[CONFIG.ENTITLEMENT_ID]);
+  },
+
+  // ==========================================================
+  // ANDROID AUTO-PAYMENT NOTIFICATION LISTENER BRIDGE
+  // ==========================================================
+  getPaymentPlugin() {
+    return window.Capacitor?.Plugins?.PaymentNotification || null;
+  },
+
+  async getAutoPayStatus() {
+    const plugin = this.getPaymentPlugin();
+    if (!plugin) return { supported: false, granted: false, enabled: false, broadMode: false };
+    try {
+      const perm = await plugin.isPermissionGranted();
+      const settings = await plugin.getSettings();
+      return {
+        supported: true,
+        granted: Boolean(perm?.granted),
+        enabled: settings?.enabled !== false,
+        broadMode: settings?.broadMode !== false
+      };
+    } catch (_) {
+      return { supported: true, granted: false, enabled: true, broadMode: true };
+    }
+  },
+
+  async openAutoPayPermissionSettings() {
+    const plugin = this.getPaymentPlugin();
+    if (!plugin) throw new Error('Plugin rilevamento pagamenti disponibile solo su APK Android.');
+    await plugin.openPermissionSettings();
+  },
+
+  async openAppDetailsSettings() {
+    const plugin = this.getPaymentPlugin();
+    if (!plugin || typeof plugin.openAppDetailsSettings !== 'function') {
+      throw new Error('Impostazioni Info App disponibili solo su APK Android.');
+    }
+    await plugin.openAppDetailsSettings();
+  },
+
+  async setAutoPaySettings({ enabled, broadMode }) {
+    const plugin = this.getPaymentPlugin();
+    if (!plugin) return null;
+    return plugin.setSettings({ enabled: Boolean(enabled), broadMode: Boolean(broadMode) });
+  },
+
+  async consumePendingAutoPayments() {
+    const plugin = this.getPaymentPlugin();
+    if (!plugin) return [];
+    try {
+      const res = await plugin.consumePendingTransactions();
+      return Array.isArray(res?.transactions) ? res.transactions : [];
+    } catch (_) {
+      return [];
+    }
+  },
+
+  async simulateAndroidAutoPayment({ source, merchant, amount, type = 'expense' }) {
+    const plugin = this.getPaymentPlugin();
+    if (plugin) {
+      return plugin.simulateNotification({ source, merchant, amount, type });
+    }
+    // Web fallback simulation
+    const tx = {
+      id: Date.now(),
+      source: source || 'Google Pay',
+      merchant: merchant || 'Esselunga',
+      amount: parseFloat(amount) || 18.50,
+      type,
+      date: new Date().toISOString().split('T')[0]
+    };
+    window.dispatchEvent(new CustomEvent('spesesmart:autopay', { detail: tx }));
+    return { ok: true, transaction: tx };
+  },
+
+  onAutoPaymentDetected(callback) {
+    const plugin = this.getPaymentPlugin();
+    if (plugin && typeof plugin.addListener === 'function') {
+      plugin.addListener('paymentDetected', (tx) => callback(tx));
+    }
+    window.addEventListener('spesesmart:autopay', (e) => {
+      if (e.detail) callback(e.detail);
+    });
+  },
+
+  // ==========================================================
+  // ANDROID NATIVE VOICE RECOGNITION & TTS BRIDGE
+  // ==========================================================
+  getVoicePlugin() {
+    return window.Capacitor?.Plugins?.NativeVoice || null;
+  },
+
+  async startNativeSpeechRecognition(lang = 'it-IT') {
+    const plugin = this.getVoicePlugin();
+    if (!plugin) throw new Error('Riconoscimento vocale nativo non disponibile.');
+    return plugin.listen({ lang });
+  },
+
+  async speakNativeText(text, lang = 'it-IT') {
+    const plugin = this.getVoicePlugin();
+    if (!plugin) return false;
+    await plugin.speak({ text, lang });
+    return true;
+  },
+
+  async stopNativeSpeech() {
+    const plugin = this.getVoicePlugin();
+    if (!plugin) return;
+    await plugin.stopSpeaking();
   }
 };

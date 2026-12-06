@@ -384,6 +384,8 @@ window.initSpeseSmartApp = function() {
 
   // Check if any automatic PAC investments are due this month
   checkDueAutoInvestments();
+  if (typeof window.applyPlatformUI === 'function') window.applyPlatformUI();
+  if (typeof initAndroidAutoPayments === 'function') initAndroidAutoPayments();
   renderAll();
 };
 
@@ -607,7 +609,12 @@ window.toggleDemoProPlan = function() {
 // ==========================================================
 // SETTINGS & APPLE PAY iOS SHORTCUTS
 // ==========================================================
-window.openSettingsModal = function() { openOverlay('settingsModal'); };
+window.openSettingsModal = function() {
+  if (typeof updateGeminiKeyBadge === 'function') updateGeminiKeyBadge();
+  if (typeof updateDriveStatusUI === 'function') updateDriveStatusUI();
+  if (typeof window.refreshAndroidAutoPayStatus === 'function') window.refreshAndroidAutoPayStatus();
+  openOverlay('settingsModal');
+};
 window.closeSettingsModal = function() { closeOverlay('settingsModal'); };
 
 window.copyApplePayShortcutUrl = function() {
@@ -1120,6 +1127,38 @@ function populateReceiptCategorySelect(selected = null) {
   ).join('');
 }
 
+function downscaleImageToJpegBase64(dataUrl, maxDim = 1280, quality = 0.8) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      let { width, height } = img;
+      if (width <= maxDim && height <= maxDim && dataUrl.startsWith('data:image/jpeg')) {
+        resolve({ base64: dataUrl.split(',')[1] || '', mimeType: 'image/jpeg' });
+        return;
+      }
+      if (width > height && width > maxDim) {
+        height = Math.round((height * maxDim) / width);
+        width = maxDim;
+      } else if (height >= width && height > maxDim) {
+        width = Math.round((width * maxDim) / height);
+        height = maxDim;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+      const compressed = canvas.toDataURL('image/jpeg', quality);
+      resolve({ base64: compressed.split(',')[1] || '', mimeType: 'image/jpeg' });
+    };
+    img.onerror = () => {
+      const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
+      resolve({ base64, mimeType: 'image/jpeg' });
+    };
+    img.src = dataUrl;
+  });
+}
+
 window.handleReceiptUpload = function(event) {
   const file = event.target.files?.[0];
   if (!file) return;
@@ -1130,13 +1169,13 @@ window.handleReceiptUpload = function(event) {
   reader.onload = async (e) => {
     try {
       const dataUrl = e.target.result || '';
-      const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
-      const result = await window.AIPlanner.scanReceiptImage(base64, file.type || 'image/jpeg', file.name, state.categories);
+      const { base64, mimeType } = await downscaleImageToJpegBase64(dataUrl, 1280, 0.8);
+      const result = await window.AIPlanner.scanReceiptImage(base64, mimeType || file.type || 'image/jpeg', file.name, state.categories);
       overlay.classList.add('hidden');
       fillReceiptPreview(result.merchant, result.amount, result.category, result.date);
     } catch (err) {
       overlay.classList.add('hidden');
-      showToast('Errore lettura scontrino, riprova');
+      showToast(err?.message || 'Errore lettura scontrino, riprova');
     }
   };
   reader.readAsDataURL(file);
@@ -1990,32 +2029,70 @@ function updateCoachVoiceUI() {
 
 window.toggleCoachVoiceReply = function() {
   state.coachVoiceReply = !state.coachVoiceReply;
-  if (!state.coachVoiceReply && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  if (!state.coachVoiceReply) {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (window.NativeBridge?.isNativeAndroid && window.NativeBridge.isNativeAndroid()) {
+      window.NativeBridge.stopNativeSpeech();
+    }
+  }
   persistState();
   updateCoachVoiceUI();
   showToast(state.coachVoiceReply ? 'Risposte vocali attivate' : 'Risposte vocali disattivate');
 };
 
 window.speakCoachText = function(text) {
-  if (!('speechSynthesis' in window)) {
-    showToast('Sintesi vocale non supportata su questo browser');
+  const clean = (text || '').replace(/[*_#`]/g, '');
+  if (!clean) return;
+  if ('speechSynthesis' in window && !window.NativeBridge?.isNativeAndroid?.()) {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(clean);
+    utter.lang = 'it-IT';
+    utter.rate = 1.03;
+    window.speechSynthesis.speak(utter);
     return;
   }
-  window.speechSynthesis.cancel();
-  const clean = (text || '').replace(/[*_#`]/g, '');
-  const utter = new SpeechSynthesisUtterance(clean);
-  utter.lang = 'it-IT';
-  utter.rate = 1.03;
-  window.speechSynthesis.speak(utter);
+  if (window.NativeBridge?.isNativeAndroid && window.NativeBridge.isNativeAndroid()) {
+    window.NativeBridge.speakNativeText(clean).catch(() => {});
+    return;
+  }
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(clean);
+    utter.lang = 'it-IT';
+    utter.rate = 1.03;
+    window.speechSynthesis.speak(utter);
+    return;
+  }
+  showToast('Sintesi vocale non supportata su questo browser');
 };
 
-window.toggleVoiceRecognition = function() {
+window.toggleVoiceRecognition = async function() {
   if (isListeningVoice) {
     stopVoiceRecognition();
     return;
   }
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRec) {
+    if (window.NativeBridge?.isNativeAndroid && window.NativeBridge.isNativeAndroid()) {
+      const statusBar = document.getElementById('voiceStatusBar');
+      const statusText = document.getElementById('voiceStatusText');
+      const input = document.getElementById('aiChatInput');
+      try {
+        statusBar?.classList.remove('hidden');
+        if (statusText) statusText.innerText = 'In ascolto con Android...';
+        const res = await window.NativeBridge.startNativeSpeechRecognition('it-IT');
+        statusBar?.classList.add('hidden');
+        const transcript = (res?.text || '').trim();
+        if (transcript) {
+          if (input) input.value = transcript;
+          submitAiChat(true);
+        }
+      } catch (err) {
+        statusBar?.classList.add('hidden');
+        showToast(err?.message || 'Nessuna voce rilevata');
+      }
+      return;
+    }
     showToast('Riconoscimento vocale non supportato su questo browser (prova Chrome o Safari)');
     return;
   }
@@ -2790,6 +2867,7 @@ function updateAccountUI() {
 }
 
 window.openAccountModal = function() {
+  if (typeof window.applyPlatformUI === 'function') window.applyPlatformUI();
   updateAccountUI();
   openOverlay('accountModal');
 };
@@ -2815,7 +2893,13 @@ window.handleGoogleSignIn = async function() {
   try {
     const res = await window.NativeBridge.signInWithGoogle();
     if (res?.user?.isPro) { state.isPro = true; persistState(); }
+    if (res?.accessToken && window.GoogleDriveService?.setExternalAccessToken) {
+      try {
+        await window.GoogleDriveService.setExternalAccessToken(res.accessToken);
+      } catch (_) {}
+    }
     updateAccountUI();
+    updateDriveStatusUI();
     updatePlanBadgeUI();
     renderAll();
     closeAccountModal();
@@ -2945,7 +3029,9 @@ window.exportICloudBackup = async function() {
   try {
     const payload = window.GoogleDriveService.buildBackupPayload(state);
     const done = await window.NativeBridge.exportBackupToICloud(payload);
-    if (done) showToast('Backup pronto per iCloud Drive / File');
+    if (done) {
+      showToast(window.NativeBridge.isNativeAndroid() ? 'Backup esportato pronto per il salvataggio' : 'Backup pronto per iCloud Drive / File');
+    }
   } catch (err) {
     showToast('Errore esportazione backup');
   }
@@ -2969,6 +3055,247 @@ window.importICloudBackup = function(event) {
   event.target.value = '';
 };
 
+// ==========================================================
+// PLATFORM UI (ANDROID CLEANUP), GEMINI API KEY & AUTO-PAY
+// ==========================================================
+function updateGeminiKeyBadge() {
+  const badge = document.getElementById('geminiKeyStatusBadge');
+  const key = window.AIPlanner?.getDirectGeminiApiKey ? window.AIPlanner.getDirectGeminiApiKey() : '';
+  if (!badge) return;
+  if (key) {
+    badge.innerText = 'Attiva (Test Locale)';
+    badge.className = 'text-[11px] text-emerald-400 font-semibold';
+  } else {
+    badge.innerText = 'Non impostata';
+    badge.className = 'text-[11px] text-[#9AA2B1] font-semibold';
+  }
+}
+
+window.applyPlatformUI = function() {
+  updateGeminiKeyBadge();
+
+  if (window.NativeBridge?.isNativeAndroid && window.NativeBridge.isNativeAndroid()) {
+    document.body.classList.add('platform-android');
+
+    const accBtn = document.getElementById('headerAccountBtn');
+    if (accBtn) accBtn.title = 'Account Google';
+
+    const accSettingsBtn = document.getElementById('btnOpenAccountFromSettings');
+    if (accSettingsBtn) accSettingsBtn.innerText = 'Account Google';
+
+    const driveDesc = document.getElementById('settingsDriveDesc');
+    if (driveDesc) {
+      driveDesc.innerHTML = 'Salva <code class="text-emerald-400">SpeseSmart_Backup.json</code> nel tuo Google Drive personale (<code class="text-[#DCE1EA]">drive.file</code>).';
+    }
+
+    const cidInput = document.getElementById('googleClientIdInput');
+    if (cidInput) cidInput.placeholder = 'Google Web Client ID (OAuth 2.0)';
+
+    const localTitle = document.getElementById('settingsLocalBackupTitle');
+    if (localTitle) localTitle.innerText = 'Backup Locale / Dispositivo';
+    const localBadge = document.getElementById('settingsLocalBackupBadge');
+    if (localBadge) localBadge.innerText = 'JSON';
+    const localDesc = document.getElementById('settingsLocalBackupDesc');
+    if (localDesc) {
+      localDesc.innerText = 'Esporta o ripristina un file di backup JSON completo (movimenti, conti, obiettivi e PAC) sul tuo smartphone Android.';
+    }
+    const exportBtn = document.getElementById('btnExportLocalBackup');
+    if (exportBtn) exportBtn.innerText = 'Esporta Backup';
+
+    const demoTitle = document.getElementById('demoPlanSwitcherTitle');
+    if (demoTitle) demoTitle.innerText = 'Modalità Test Piano (Beta APK)';
+
+    const googleNote = document.getElementById('androidGoogleClientNote');
+    if (googleNote) {
+      const hasClientId = Boolean(window.NativeBridge.getGoogleWebClientId());
+      googleNote.classList.toggle('hidden', hasClientId);
+    }
+  }
+};
+
+window.toggleGeminiKeyVisibility = function() {
+  const input = document.getElementById('geminiApiKeyInput');
+  if (!input) return;
+  input.type = input.type === 'password' ? 'text' : 'password';
+};
+
+window.saveGeminiApiKey = function() {
+  const input = document.getElementById('geminiApiKeyInput');
+  if (!input || !window.AIPlanner?.setDirectGeminiApiKey) return;
+  const saved = window.AIPlanner.setDirectGeminiApiKey(input.value);
+  updateGeminiKeyBadge();
+  showToast(saved ? 'Chiave Gemini API salvata sul dispositivo' : 'Chiave Gemini rimossa');
+};
+
+window.clearGeminiApiKey = function() {
+  const input = document.getElementById('geminiApiKeyInput');
+  if (input) input.value = '';
+  if (window.AIPlanner?.setDirectGeminiApiKey) window.AIPlanner.setDirectGeminiApiKey('');
+  updateGeminiKeyBadge();
+  showToast('Chiave Gemini rimossa');
+};
+
+window.testGeminiKeyFromSettings = async function() {
+  const input = document.getElementById('geminiApiKeyInput');
+  const candidate = (input?.value || '').trim();
+  if (!window.AIPlanner?.testDirectGeminiApiKey) return;
+  if (!candidate) {
+    showToast('Incolla prima la tua chiave Gemini API');
+    return;
+  }
+  showToast('Verifica connessione Gemini in corso...');
+  const res = await window.AIPlanner.testDirectGeminiApiKey(candidate);
+  if (res.ok) {
+    window.AIPlanner.setDirectGeminiApiKey(candidate);
+    updateGeminiKeyBadge();
+    showToast(`Chiave Gemini valida! Modello attivo: ${res.model}`);
+  } else {
+    showToast(res.error || 'Chiave Gemini non valida');
+  }
+};
+
+// ==========================================================
+// ANDROID AUTO-PAYMENT NOTIFICATION IMPORTER
+// ==========================================================
+const processedAutoPayIds = new Set();
+
+function importDetectedPayment(tx) {
+  if (!tx || typeof tx !== 'object') return false;
+  const amount = parseFloat(tx.amount);
+  if (!amount || amount <= 0) return false;
+
+  const autoId = String(tx.id || `${tx.date}_${amount}_${tx.merchant || ''}`);
+  if (processedAutoPayIds.has(autoId) || state.transactions.some(t => String(t.autoPayId) === autoId)) {
+    return false;
+  }
+  processedAutoPayIds.add(autoId);
+
+  const txType = tx.type === 'income' ? 'income' : 'expense';
+  const source = (tx.source || 'Pagamento').trim();
+  const merchant = (tx.merchant || source).trim();
+  const category = txType === 'income'
+    ? (state.categories.income[0]?.name || 'Stipendio')
+    : (window.AIPlanner ? window.AIPlanner.autoCategorizeText(`${source} ${merchant}`, state.categories) : 'Altro');
+  const accountId = (txType === 'income' ? state.accountRouting.salary : state.accountRouting.expenses) || state.accounts[0]?.id;
+
+  state.transactions.unshift({
+    id: Date.now() + Math.floor(Math.random() * 1000),
+    autoPayId: autoId,
+    type: txType,
+    amount: Math.round(amount * 100) / 100,
+    category,
+    note: `${source} • ${merchant}`,
+    date: tx.date || todayISO(),
+    recurring: false,
+    accountId
+  });
+
+  persistState();
+  renderAll();
+  showToast(`${source}: ${txType === 'income' ? '+' : '-'}${formatEUR(amount)} (${merchant})`);
+  return true;
+}
+
+async function syncAndroidAutoPayments() {
+  if (!window.NativeBridge?.consumePendingAutoPayments) return;
+  const pending = await window.NativeBridge.consumePendingAutoPayments();
+  if (!Array.isArray(pending) || pending.length === 0) return;
+
+  let addedCount = 0;
+  pending.forEach(item => {
+    if (importDetectedPayment(item)) addedCount++;
+  });
+  if (addedCount > 1) {
+    showToast(`${addedCount} pagamenti automatici registrati`);
+  }
+}
+
+window.refreshAndroidAutoPayStatus = async function() {
+  if (!window.NativeBridge?.getAutoPayStatus) return;
+  const status = await window.NativeBridge.getAutoPayStatus();
+  const badge = document.getElementById('androidAutoPayBadge');
+  const enabledChk = document.getElementById('androidAutoPayEnabled');
+  const broadChk = document.getElementById('androidAutoPayBroad');
+
+  if (badge) {
+    if (status.granted && status.enabled) {
+      badge.innerText = 'Attivo';
+      badge.className = 'text-[11px] text-emerald-400 font-semibold flex-shrink-0';
+    } else if (status.granted) {
+      badge.innerText = 'In pausa';
+      badge.className = 'text-[11px] text-[#9AA2B1] font-semibold flex-shrink-0';
+    } else {
+      badge.innerText = 'Permesso richiesto';
+      badge.className = 'text-[11px] text-amber-300 font-semibold flex-shrink-0';
+    }
+  }
+  if (enabledChk) enabledChk.checked = status.enabled;
+  if (broadChk) broadChk.checked = status.broadMode;
+};
+
+window.openAndroidAutoPaySettings = async function() {
+  if (!window.NativeBridge?.openAutoPayPermissionSettings) return;
+  try {
+    await window.NativeBridge.openAutoPayPermissionSettings();
+  } catch (err) {
+    showToast(err?.message || 'Impossibile aprire impostazioni notifiche');
+  }
+};
+
+window.openAndroidAppDetailsSettings = async function() {
+  if (!window.NativeBridge?.openAppDetailsSettings) return;
+  try {
+    await window.NativeBridge.openAppDetailsSettings();
+  } catch (err) {
+    showToast(err?.message || 'Impossibile aprire Info App');
+  }
+};
+
+window.saveAndroidAutoPayPrefs = async function() {
+  if (!window.NativeBridge?.setAutoPaySettings) return;
+  const enabled = Boolean(document.getElementById('androidAutoPayEnabled')?.checked);
+  const broadMode = Boolean(document.getElementById('androidAutoPayBroad')?.checked);
+  await window.NativeBridge.setAutoPaySettings({ enabled, broadMode });
+  await window.refreshAndroidAutoPayStatus();
+  showToast(enabled ? 'Rilevamento automatico attivo' : 'Rilevamento automatico in pausa');
+};
+
+window.simulateAndroidPayTest = async function(source, merchant, amount, type = 'expense') {
+  if (!window.NativeBridge?.simulateAndroidAutoPayment) return;
+  try {
+    await window.NativeBridge.simulateAndroidAutoPayment({ source, merchant, amount, type });
+    await syncAndroidAutoPayments();
+  } catch (err) {
+    showToast(err?.message || 'Errore simulazione');
+  }
+};
+
+let androidAutoPayInitialized = false;
+function initAndroidAutoPayments() {
+  if (androidAutoPayInitialized) return;
+  androidAutoPayInitialized = true;
+
+  if (window.NativeBridge?.onAutoPaymentDetected) {
+    window.NativeBridge.onAutoPaymentDetected((tx) => {
+      importDetectedPayment(tx);
+    });
+  }
+
+  syncAndroidAutoPayments();
+  window.refreshAndroidAutoPayStatus();
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      syncAndroidAutoPayments();
+      window.refreshAndroidAutoPayStatus();
+    }
+  });
+  window.addEventListener('focus', () => {
+    syncAndroidAutoPayments();
+    window.refreshAndroidAutoPayStatus();
+  });
+}
+
 window.addEventListener('googledrive:connected', () => updateDriveStatusUI());
 window.addEventListener('googledrive:disconnected', () => updateDriveStatusUI());
 
@@ -2976,5 +3303,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const pacInit = document.getElementById('pacInitialInput');
   if (pacInit) pacInit.addEventListener('input', () => { pacInit.dataset.touched = '1'; });
   updateAccountUI();
+  if (typeof window.applyPlatformUI === 'function') window.applyPlatformUI();
   setTimeout(updateDriveStatusUI, 150);
 });

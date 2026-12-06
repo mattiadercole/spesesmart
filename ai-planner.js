@@ -326,6 +326,73 @@ export function computeHealthyBudgetScore(state, monthTxs = null, monthMeta = nu
 }
 
 export const AI_PROXY_ENDPOINT = '/api/ai-coach';
+export const GEMINI_KEY_STORAGE = 'spesesmart_gemini_api_key';
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+
+export function getDirectGeminiApiKey() {
+  try {
+    return (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+  } catch (_) {
+    return '';
+  }
+}
+
+export function setDirectGeminiApiKey(key) {
+  const clean = (key || '').trim();
+  try {
+    if (clean) localStorage.setItem(GEMINI_KEY_STORAGE, clean);
+    else localStorage.removeItem(GEMINI_KEY_STORAGE);
+  } catch (_) {}
+  return clean;
+}
+
+async function callGeminiDirect(apiKey, bodyPayload) {
+  let lastError = null;
+  for (const model of GEMINI_MODELS) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(bodyPayload)
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      return { data, model };
+    }
+
+    const errJson = await res.json().catch(() => ({}));
+    const rawMsg = errJson?.error?.message || `HTTP ${res.status}`;
+    if (res.status === 404) {
+      lastError = new Error(rawMsg);
+      continue; // Try fallback model only when model ID is unavailable
+    }
+    if (res.status === 400 || res.status === 401 || res.status === 403) {
+      throw new Error(`Chiave Gemini non valida o non autorizzata (${rawMsg}).`);
+    }
+    if (res.status === 429) {
+      throw new Error('Quota gratuita/credito Gemini API esaurito per questa chiave.');
+    }
+    throw new Error(`Errore Gemini (${res.status}): ${rawMsg}`);
+  }
+  throw lastError || new Error('Nessun modello Gemini disponibile al momento.');
+}
+
+export async function testDirectGeminiApiKey(apiKey) {
+  const clean = (apiKey || getDirectGeminiApiKey() || '').trim();
+  if (!clean) return { ok: false, error: 'Inserisci prima una chiave Gemini API.' };
+  try {
+    const { data, model } = await callGeminiDirect(clean, {
+      contents: [{ parts: [{ text: 'Rispondi solo con: OK' }] }],
+      generationConfig: { temperature: 0, maxOutputTokens: 16 }
+    });
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    if (!text) return { ok: false, error: 'Risposta vuota da Gemini.' };
+    return { ok: true, model };
+  } catch (err) {
+    return { ok: false, error: err.message || 'Connessione Gemini fallita.' };
+  }
+}
 
 function getAiEndpointAndHeaders() {
   const baseUrl = window.NativeBridge?.getApiBaseUrl ? window.NativeBridge.getApiBaseUrl() : '';
@@ -338,6 +405,45 @@ function getAiEndpointAndHeaders() {
 
 export async function scanReceiptImage(imageBase64, mimeType, fileName, categories) {
   const catNames = (categories?.expense || []).map(c => c.name);
+  const allowedCats = catNames.length > 0
+    ? catNames.join(', ')
+    : 'Cibo & Spesa, Ristoranti & Bar, Casa & Utenze, Trasporti, Svago & Hobby, Salute & Cura, Shopping, Altro';
+
+  // Priority 1: Direct user Gemini API Key (Android beta test mode)
+  const directKey = getDirectGeminiApiKey();
+  if (directKey && imageBase64) {
+    const ocrPrompt = `Analizza questa immagine di uno scontrino o ricevuta fiscale.
+Estrai esclusivamente un oggetto JSON valido con questa struttura esatta (senza markdown o testo extra):
+{
+  "merchant": "Nome del negozio o esercente (breve)",
+  "amount": 12.50,
+  "date": "YYYY-MM-DD",
+  "category": "Una delle seguenti categorie: ${allowedCats}"
+}
+Se la data non è leggibile usa la data odierna. L'importo deve essere un numero decimale con il punto.`;
+
+    const { data, model } = await callGeminiDirect(directKey, {
+      contents: [{
+        parts: [
+          { text: ocrPrompt },
+          { inlineData: { mimeType: mimeType || 'image/jpeg', data: imageBase64 } }
+        ]
+      }],
+      generationConfig: { temperature: 0.1, maxOutputTokens: 220, responseMimeType: 'application/json' }
+    });
+
+    const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    const parsed = JSON.parse(rawJson.replace(/```json|```/g, '').trim());
+    return {
+      merchant: parsed.merchant || 'Scontrino Scansionato',
+      amount: parseFloat(parsed.amount) || 0,
+      date: parsed.date || new Date().toISOString().split('T')[0],
+      category: parsed.category || 'Altro',
+      source: `Gemini Vision (${model})`
+    };
+  }
+
+  // Priority 2: Render Backend Proxy
   const { url, headers } = getAiEndpointAndHeaders();
   try {
     const res = await fetch(url, {
@@ -355,13 +461,14 @@ export async function scanReceiptImage(imageBase64, mimeType, fileName, categori
       if (data && data.amount > 0) return data;
     } else if (res.status === 401 || res.status === 429) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || (res.status === 401 ? 'Accedi con Apple o Google per usare la scansione OCR.' : 'Limite giornaliero AI raggiunto.'));
+      throw new Error(err.message || (res.status === 401 ? 'Accedi con Google o inserisci una chiave Gemini in Impostazioni.' : 'Limite giornaliero AI raggiunto.'));
     }
   } catch (err) {
-    if (err.message && (err.message.includes('Accedi') || err.message.includes('Limite'))) throw err;
+    if (err.message && (err.message.includes('Accedi') || err.message.includes('Limite') || err.message.includes('Gemini'))) throw err;
     console.info('Proxy OCR non raggiungibile (uso simulazione locale):', err.message);
   }
 
+  // Priority 3: Local OCR fallback
   const cleanName = (fileName || '').replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ').trim();
   return {
     merchant: cleanName.length > 3 ? `Scontrino ${cleanName}` : 'Scontrino Scansionato',
@@ -375,25 +482,54 @@ export async function scanReceiptImage(imageBase64, mimeType, fileName, categori
 export async function answerFinancialQuestion(question, state, monthTxs = null, monthMeta = null) {
   const analysis = computeHealthyBudgetScore(state, monthTxs, monthMeta);
   const { metrics, wrapped } = analysis;
+
+  const anonymizedSummary = {
+    mese_analizzato: monthMeta?.label || 'Mese corrente',
+    punteggio_salute: analysis.score,
+    entrate_mese: metrics.totalIncome,
+    uscite_mese: metrics.totalExpense,
+    risparmio_netto: metrics.netSavings,
+    tasso_risparmio_pct: Number(metrics.savingsRate.toFixed(1)),
+    spese_fisse_mensili: metrics.recurringExpense,
+    categoria_principale: wrapped.topCategory,
+    importo_categoria_principale: wrapped.topCategoryAmount,
+    numero_obiettivi: (state.goals || []).length,
+    numero_conti: (state.accounts || []).length,
+    pac_automatico_mensile: (state.autoInvestments || []).filter(p => p.active).reduce((s, p) => s + (p.amount || 0), 0),
+    valore_portafoglio: (state.investments || []).reduce((s, a) => s + a.quantity * a.currentPrice, 0)
+  };
+
+  // Priority 1: Direct user Gemini API Key (Android beta test mode)
+  const directKey = getDirectGeminiApiKey();
+  if (directKey) {
+    try {
+      const prompt = [
+        'Sei il Consulente Finanziario di SpeseSmart: concreto, chiaro, empatico e diretto.',
+        'Rispondi in italiano in massimo 4-5 righe, dando consigli pratici basati esclusivamente sui numeri forniti.',
+        'Non inventare dati non presenti nel riepilogo.',
+        `Riepilogo anonimo utente: ${JSON.stringify(anonymizedSummary)}`,
+        `Domanda utente: "${question}"`
+      ].join('\n');
+
+      const { data, model } = await callGeminiDirect(directKey, {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.45, maxOutputTokens: 350 }
+      });
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      if (text) {
+        return { text, source: `Gemini API Personale (${model})` };
+      }
+    } catch (err) {
+      return {
+        text: err.message || 'Errore nella chiamata alla tua chiave Gemini API.',
+        source: 'Gemini API Personale (Errore)'
+      };
+    }
+  }
+
+  // Priority 2: Render Backend Proxy
   const { url, headers } = getAiEndpointAndHeaders();
-
   try {
-    const anonymizedSummary = {
-      mese_analizzato: monthMeta?.label || 'Mese corrente',
-      punteggio_salute: analysis.score,
-      entrate_mese: metrics.totalIncome,
-      uscite_mese: metrics.totalExpense,
-      risparmio_netto: metrics.netSavings,
-      tasso_risparmio_pct: Number(metrics.savingsRate.toFixed(1)),
-      spese_fisse_mensili: metrics.recurringExpense,
-      categoria_principale: wrapped.topCategory,
-      importo_categoria_principale: wrapped.topCategoryAmount,
-      numero_obiettivi: (state.goals || []).length,
-      numero_conti: (state.accounts || []).length,
-      pac_automatico_mensile: (state.autoInvestments || []).filter(p => p.active).reduce((s, p) => s + (p.amount || 0), 0),
-      valore_portafoglio: (state.investments || []).reduce((s, a) => s + a.quantity * a.currentPrice, 0)
-    };
-
     const res = await fetch(url, {
       method: 'POST',
       headers,
@@ -409,7 +545,7 @@ export async function answerFinancialQuestion(question, state, monthTxs = null, 
     } else if (res.status === 401 || res.status === 429) {
       const err = await res.json().catch(() => ({}));
       return {
-        text: err.message || (res.status === 401 ? 'Accedi con Apple o Google dal pulsante Account in alto per usare il Consulente Cloud AI.' : 'Hai raggiunto il limite giornaliero di richieste AI.'),
+        text: err.message || (res.status === 401 ? 'Accedi con Google o inserisci la tua chiave Gemini API nelle Impostazioni per usare il Consulente AI.' : 'Hai raggiunto il limite giornaliero di richieste AI.'),
         source: 'SpeseSmart Cloud AI'
       };
     }

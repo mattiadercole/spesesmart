@@ -1,20 +1,23 @@
 {
   "name": "spesesmart",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "SpeseSmart — Gestione Spese, Multi-Conto, Obiettivi, Investimenti PAC e Coach AI",
   "private": true,
   "scripts": {
     "build:web": "node scripts/build-www.js",
+    "android:prepare": "npm run build:web && (test -d android || npx cap add android) && npx cap sync android && node scripts/configure-android.js",
+    "android:apk": "npm run android:prepare && cd android && ./gradlew assembleDebug",
     "cap:sync": "npm run build:web && npx cap sync ios && node scripts/configure-ios.js",
     "ios:prepare": "npm run build:web && npx cap add ios && npx cap sync ios && node scripts/configure-ios.js"
   },
   "dependencies": {
-    "@capacitor/core": "^6.2.0",
-    "@capacitor/ios": "^6.2.0",
-    "@capgo/capacitor-social-login": "^6.4.0",
-    "@revenuecat/purchases-capacitor": "^9.0.0"
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/ios": "^7.6.11",
+    "@capgo/capacitor-social-login": "^7.20.0",
+    "@revenuecat/purchases-capacitor": "^10.4.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.2.0"
+    "@capacitor/cli": "^7.6.11"
   }
 }

@@ -1,4 +1,4 @@
-// Copies web frontend files into ./www for Capacitor iOS bundling
+// Copies web frontend files into ./www for Capacitor iOS & Android bundling
 const fs = require('fs');
 const path = require('path');
 
@@ -44,18 +44,21 @@ for (const dir of DIRS_TO_COPY) {
   }
 }
 
-// Optionally inject Render API URL, Google iOS Client ID, and RevenueCat iOS Key from CI environment
+// Optionally inject public runtime config from CI environment into www/native-bridge.js
 const bridgePath = path.join(WWW, 'native-bridge.js');
 if (fs.existsSync(bridgePath)) {
   let content = fs.readFileSync(bridgePath, 'utf8');
   if (process.env.RENDER_API_URL) {
-    content = content.replace('__RENDER_API_URL__', process.env.RENDER_API_URL);
+    content = content.replace(/__RENDER_API_URL__/g, process.env.RENDER_API_URL);
   }
   if (process.env.GOOGLE_IOS_CLIENT_ID) {
-    content = content.replace('__GOOGLE_IOS_CLIENT_ID__', process.env.GOOGLE_IOS_CLIENT_ID);
+    content = content.replace(/__GOOGLE_IOS_CLIENT_ID__/g, process.env.GOOGLE_IOS_CLIENT_ID);
+  }
+  if (process.env.GOOGLE_WEB_CLIENT_ID) {
+    content = content.replace(/__GOOGLE_WEB_CLIENT_ID__/g, process.env.GOOGLE_WEB_CLIENT_ID);
   }
   if (process.env.REVENUECAT_IOS_KEY) {
-    content = content.replace('__REVENUECAT_IOS_KEY__', process.env.REVENUECAT_IOS_KEY);
+    content = content.replace(/__REVENUECAT_IOS_KEY__/g, process.env.REVENUECAT_IOS_KEY);
   }
   fs.writeFileSync(bridgePath, content, 'utf8');
 }

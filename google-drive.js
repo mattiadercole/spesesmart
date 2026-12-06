@@ -68,8 +68,8 @@ export const GoogleDriveService = {
   },
 
   async signIn() {
-    // On native iOS, always use NativeBridge so it works seamlessly even when logged in with Apple ID
-    if (window.NativeBridge?.isNativeIOS && window.NativeBridge.isNativeIOS()) {
+    // On native iOS/Android, use NativeBridge so Drive links independently (compatible with Apple Sign-In on iOS & Google Sign-In on Android)
+    if (window.NativeBridge?.isNative && window.NativeBridge.isNative()) {
       const token = await window.NativeBridge.connectGoogleDriveOnly();
       return this.setExternalAccessToken(token);
     }
