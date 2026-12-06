@@ -3,6 +3,15 @@
   "appName": "SpeseSmart",
   "webDir": "www",
   "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#050608",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": true
+  },
   "ios": {
     "contentInset": "automatic",
     "backgroundColor": "#090A0D",
@@ -12,7 +21,7 @@
   "plugins": {
     "SplashScreen": {
       "launchAutoHide": true,
-      "backgroundColor": "#090A0D"
+      "backgroundColor": "#050608"
     }
   }
 }
