@@ -1,10 +1,11 @@
-const CACHE_NAME = 'spesesmart-cache-v4';
+const CACHE_NAME = 'spesesmart-cache-v6';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './app.js',
   './ai-planner.js',
   './google-drive.js',
+  './native-bridge.js',
   './manifest.json',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
@@ -14,38 +15,37 @@ const ASSETS_TO_CACHE = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE).catch(() => {});
-    })
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE).catch(() => {}))
   );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) return caches.delete(key);
-        })
-      );
-    })
+    caches.keys().then((keys) => Promise.all(keys.map((key) => (key !== CACHE_NAME ? caches.delete(key) : null))))
   );
   self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
-  // Let Google API & AI Proxy requests always go to network
   if (
+    event.request.method !== 'GET' ||
     event.request.url.includes('googleapis.com') ||
     event.request.url.includes('google.com') ||
     event.request.url.includes('/api/')
   ) {
     return;
   }
+
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      return cachedResponse || fetch(event.request);
-    })
+    fetch(event.request)
+      .then((networkResponse) => {
+        if (networkResponse && networkResponse.status === 200) {
+          const clone = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
+        }
+        return networkResponse;
+      })
+      .catch(() => caches.match(event.request))
   );
 });
