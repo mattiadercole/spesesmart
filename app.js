@@ -207,6 +207,10 @@ let savedScrollY = 0;
 function openOverlay(modalId) {
   const el = document.getElementById(modalId);
   if (!el) return;
+  if (el._closeTimer) {
+    clearTimeout(el._closeTimer);
+    el._closeTimer = null;
+  }
   if (openModalsStack.length === 0) {
     savedScrollY = window.scrollY;
     document.documentElement.classList.add('modal-open');
@@ -218,13 +222,26 @@ function openOverlay(modalId) {
   }
   if (!openModalsStack.includes(modalId)) openModalsStack.push(modalId);
   el.classList.remove('hidden');
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => el.classList.add('modal-visible'));
+  });
 }
 
 function closeOverlay(modalId) {
   const el = document.getElementById(modalId);
-  if (el) el.classList.add('hidden');
   const idx = openModalsStack.indexOf(modalId);
   if (idx !== -1) openModalsStack.splice(idx, 1);
+
+  if (el) {
+    el.classList.remove('modal-visible');
+    if (el._closeTimer) clearTimeout(el._closeTimer);
+    el._closeTimer = setTimeout(() => {
+      if (!openModalsStack.includes(modalId)) {
+        el.classList.add('hidden');
+      }
+      el._closeTimer = null;
+    }, 220);
+  }
 
   if (openModalsStack.length === 0) {
     document.documentElement.classList.remove('modal-open');
@@ -375,9 +392,32 @@ window.initSpeseSmartApp = function() {
 // ==========================================================
 function formatEUR(val, showSign = false) {
   const num = parseFloat(val) || 0;
-  const formatted = Math.abs(num).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const formatted = Math.abs(num).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
   if (showSign) return `${num >= 0 ? '+' : '-'}${formatted} €`;
   return `${num < 0 ? '-' : ''}${formatted} €`;
+}
+
+function formatEURStyled(val, showSign = false) {
+  const num = parseFloat(val) || 0;
+  const formatted = Math.abs(num).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
+  const sign = showSign ? (num >= 0 ? '+' : '-') : (num < 0 ? '-' : '');
+  const parts = formatted.split(',');
+  return `${sign}${parts[0]}<span class="amount-decimals">,${parts[1] || '00'} €</span>`;
+}
+
+const shortMonthsIT = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+
+function formatShortDateIT(isoDate) {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || '—';
+  const today = new Date();
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const yest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  const yestStr = `${yest.getFullYear()}-${String(yest.getMonth() + 1).padStart(2, '0')}-${String(yest.getDate()).padStart(2, '0')}`;
+  if (isoDate === todayStr) return 'Oggi';
+  if (isoDate === yestStr) return 'Ieri';
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const yearSuffix = y !== today.getFullYear() ? ` ${y}` : '';
+  return `${d} ${shortMonthsIT[m - 1] || ''}${yearSuffix}`;
 }
 
 function getCategoryMeta(catName, type) {
@@ -454,10 +494,16 @@ window.switchTab = function(tabId, subTab = null) {
     if (content) content.classList.toggle('hidden', t !== tabId);
     if (btn) {
       btn.className = t === tabId
-        ? 'flex flex-col items-center justify-center gap-1 text-emerald-400 transition py-0.5'
-        : 'flex flex-col items-center justify-center gap-1 text-[#717A8C] hover:text-white transition py-0.5';
+        ? 'flex flex-col items-center justify-center gap-1 min-h-[46px] text-emerald-400 transition active:scale-95'
+        : 'flex flex-col items-center justify-center gap-1 min-h-[46px] text-[#7D8596] hover:text-white transition active:scale-95';
+      const lbl = btn.querySelector('span');
+      if (lbl) lbl.className = t === tabId ? 'text-[10px] font-semibold tracking-[-0.01em]' : 'text-[10px] font-medium tracking-[-0.01em]';
     }
   });
+
+  // Hide month selector on Investments & PAC (portfolio & compound simulator are non-monthly)
+  const monthBar = document.getElementById('monthNavBar');
+  if (monthBar) monthBar.classList.toggle('hidden', tabId === 'investments');
 
   if (tabId === 'investments' && subTab) setInvSubTab(subTab);
   if (tabId === 'plan' && subTab) setPlanSubTab(subTab);
@@ -480,11 +526,11 @@ window.setInvSubTab = function(sub) {
   document.getElementById('invSubPortfolio').classList.toggle('hidden', sub !== 'portfolio');
   document.getElementById('invSubPac').classList.toggle('hidden', sub !== 'pac');
   document.getElementById('subTabBtnPortfolio').className = sub === 'portfolio'
-    ? 'py-2 rounded-xl bg-white/[0.12] text-white transition'
-    : 'py-2 rounded-xl text-[#8A92A3] hover:text-white transition';
+    ? 'py-2 rounded-[11px] segmented-btn-active transition'
+    : 'py-2 rounded-[11px] segmented-btn-idle hover:text-white transition';
   document.getElementById('subTabBtnPac').className = sub === 'pac'
-    ? 'py-2 rounded-xl bg-white/[0.12] text-white transition'
-    : 'py-2 rounded-xl text-[#8A92A3] hover:text-white transition';
+    ? 'py-2 rounded-[11px] segmented-btn-active transition'
+    : 'py-2 rounded-[11px] segmented-btn-idle hover:text-white transition';
   updateInvestmentFreeGates();
   if (sub === 'pac') renderPacSimulator();
 };
@@ -494,11 +540,11 @@ window.setPlanSubTab = function(sub) {
   document.getElementById('planSubGoals').classList.toggle('hidden', sub !== 'goals');
   document.getElementById('planSubSubs').classList.toggle('hidden', sub !== 'subs');
   document.getElementById('subTabBtnGoals').className = sub === 'goals'
-    ? 'py-2 rounded-xl bg-white/[0.12] text-white transition'
-    : 'py-2 rounded-xl text-[#8A92A3] hover:text-white transition';
+    ? 'py-2 rounded-[11px] segmented-btn-active transition'
+    : 'py-2 rounded-[11px] segmented-btn-idle hover:text-white transition';
   document.getElementById('subTabBtnSubs').className = sub === 'subs'
-    ? 'py-2 rounded-xl bg-white/[0.12] text-white transition'
-    : 'py-2 rounded-xl text-[#8A92A3] hover:text-white transition';
+    ? 'py-2 rounded-[11px] segmented-btn-active transition'
+    : 'py-2 rounded-[11px] segmented-btn-idle hover:text-white transition';
 };
 
 // ==========================================================
@@ -529,17 +575,17 @@ function updatePlanBadgeUI() {
   if (badge) {
     if (state.isPro) {
       badge.innerText = 'PRO';
-      badge.className = 'px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-amber-400/15 text-amber-300 border border-amber-400/25 hover:bg-amber-400/25 transition';
+      badge.className = 'px-1.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-[0.06em] bg-amber-400/15 text-amber-300 border border-amber-400/25 hover:bg-amber-400/25 transition';
     } else {
       badge.innerText = 'FREE';
-      badge.className = 'px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-white/[0.07] text-[#A1A8B6] border border-white/[0.1] hover:border-amber-400/50 transition';
+      badge.className = 'px-1.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-[0.06em] bg-white/[0.08] text-[#9AA2B1] border border-white/[0.1] hover:border-amber-400/50 transition';
     }
   }
   if (demoBtn) {
     demoBtn.innerText = state.isPro ? 'Passa a Free' : 'Attiva Demo Pro';
     demoBtn.className = state.isPro
-      ? 'px-3.5 py-2 rounded-xl bg-white/[0.1] text-white font-semibold text-xs transition flex-shrink-0'
-      : 'px-3.5 py-2 rounded-xl bg-amber-400 text-[#1A1304] font-bold text-xs transition flex-shrink-0';
+      ? 'h-10 px-4 rounded-xl bg-white/[0.1] text-white font-semibold text-xs transition flex-shrink-0'
+      : 'h-10 px-4 rounded-xl bg-amber-400 text-[#1A1304] font-semibold text-xs transition flex-shrink-0';
   }
 }
 
@@ -600,19 +646,19 @@ function renderHomeAccountsStrip() {
     const roles = getAccountRolesList(acc.id);
     const roleText = roles.length > 0 ? roles.join(' · ') : 'Generico';
     return `
-      <div onclick="openAccountsModal()" class="surface-card hover:border-white/[0.15] rounded-2xl px-3.5 py-3 min-w-[155px] flex-shrink-0 cursor-pointer transition">
-        <div class="flex items-center justify-between gap-2 mb-1.5">
-          <span class="w-2 h-2 rounded-full flex-shrink-0" style="background:${acc.color || '#10b981'}"></span>
-          <span class="text-[10px] text-[#717A8C] truncate">${roleText}</span>
+      <button type="button" onclick="openAccountsModal()" class="text-left surface-card hover:bg-[#15181F] rounded-[18px] px-3.5 py-3 min-w-[152px] flex-shrink-0 transition active:scale-[0.98] relative overflow-hidden">
+        <span class="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full" style="background:${acc.color || '#10b981'}"></span>
+        <div class="pl-1.5">
+          <span class="text-[11px] text-[#858E9E] block truncate">${roleText}</span>
+          <span class="text-[13px] font-semibold text-white block truncate mt-0.5">${acc.name}</span>
+          <span class="text-[15px] font-bold text-[#F5F7FA] num privacy-blur block mt-1.5 tracking-[-0.02em]">${formatEUR(bal)}</span>
         </div>
-        <span class="text-xs font-semibold text-white block truncate">${acc.name}</span>
-        <span class="text-sm font-bold text-[#F4F5F7] num privacy-blur block mt-0.5">${formatEUR(bal)}</span>
-      </div>
+      </button>
     `;
   }).join('') + `
-    <button onclick="openAccountsModal()" class="surface-card hover:border-white/[0.18] rounded-2xl px-4 py-3 min-w-[100px] flex-shrink-0 flex flex-col items-center justify-center gap-1 text-[#8A92A3] hover:text-white transition">
-      <span class="text-base font-light leading-none">+</span>
-      <span class="text-[10px] font-semibold">Nuovo conto</span>
+    <button type="button" onclick="openAccountsModal()" class="rounded-[18px] border border-dashed border-white/[0.14] hover:border-white/[0.28] bg-white/[0.02] hover:bg-white/[0.04] px-4 py-3 min-w-[96px] flex-shrink-0 flex flex-col items-center justify-center gap-1.5 text-[#858E9E] hover:text-white transition active:scale-[0.98]">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+      <span class="text-[11px] font-medium">Conto</span>
     </button>
   `;
 }
@@ -639,17 +685,17 @@ function renderAccountsManager() {
       const bal = getAccountLiveBalance(acc);
       const roles = getAccountRolesList(acc.id);
       return `
-        <div class="p-3 rounded-2xl bg-[#0D0F14] border border-white/[0.06] flex items-center justify-between gap-2">
-          <div onclick="editAccount('${acc.id}')" class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
-            <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${acc.color || '#10b981'}"></span>
+        <div class="px-3.5 py-3 flex items-center justify-between gap-2.5 hover:bg-white/[0.02] transition">
+          <div onclick="editAccount('${acc.id}')" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer">
+            <span class="w-1 h-7 rounded-full flex-shrink-0" style="background:${acc.color || '#10b981'}"></span>
             <div class="min-w-0">
-              <span class="text-xs font-semibold text-white block truncate">${acc.name}</span>
-              <span class="text-[10px] text-[#717A8C] block truncate">${acc.bank ? acc.bank + ' · ' : ''}${roles.length ? roles.join(', ') : 'Nessun ruolo'}</span>
+              <span class="text-[13px] font-semibold text-white block truncate">${acc.name}</span>
+              <span class="text-[11px] text-[#858E9E] block truncate">${acc.bank ? acc.bank + ' · ' : ''}${roles.length ? roles.join(', ') : 'Nessun ruolo'}</span>
             </div>
           </div>
           <div class="flex items-center gap-2 flex-shrink-0">
-            <span class="text-xs font-bold text-white num privacy-blur">${formatEUR(bal)}</span>
-            ${state.accounts.length > 1 ? `<button onclick="deleteAccount('${acc.id}')" class="text-[11px] text-[#717A8C] hover:text-rose-400 px-1.5 py-1 transition">Elimina</button>` : ''}
+            <span class="text-[13px] font-semibold text-white num privacy-blur">${formatEUR(bal)}</span>
+            ${state.accounts.length > 1 ? `<button onclick="deleteAccount('${acc.id}')" aria-label="Elimina conto" class="w-8 h-8 rounded-full text-[#858E9E] hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center transition"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg></button>` : ''}
           </div>
         </div>
       `;
@@ -763,10 +809,10 @@ window.renderQuickAddButtons = function() {
   if (!row) return;
   const visibleItems = state.isPro ? state.quickAdds : state.quickAdds.slice(0, 4);
   row.innerHTML = visibleItems.map(item => `
-    <button onclick="quickAdd(${item.amount}, '${item.category.replace(/'/g, "\\'")}', '${item.label.replace(/'/g, "\\'")}')" class="surface-card hover:border-emerald-500/40 p-2.5 rounded-2xl text-center transition flex flex-col items-center group active:scale-95">
-      <span class="text-lg mb-1">${item.icon || '🏷️'}</span>
-      <span class="text-[11px] font-bold text-white group-hover:text-emerald-400 num privacy-blur">${parseFloat(item.amount).toFixed(2).replace('.', ',')} €</span>
-      <span class="text-[10px] text-[#8A92A3] truncate w-full mt-0.5">${item.label}</span>
+    <button type="button" onclick="quickAdd(${item.amount}, '${item.category.replace(/'/g, "\\'")}', '${item.label.replace(/'/g, "\\'")}')" class="surface-card hover:bg-[#15181F] px-2 py-3 rounded-[18px] text-center transition flex flex-col items-center group active:scale-[0.96]">
+      <span class="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/[0.06] flex items-center justify-center text-[17px] mb-1.5">${item.icon || '🏷️'}</span>
+      <span class="text-[12px] font-semibold text-white group-hover:text-emerald-400 num privacy-blur leading-tight">${parseFloat(item.amount).toFixed(2).replace('.', ',')} €</span>
+      <span class="text-[11px] text-[#858E9E] truncate w-full mt-0.5">${item.label}</span>
     </button>
   `).join('');
 };
@@ -782,18 +828,18 @@ window.renderQuickAddCustomizerForm = function() {
   if (!container) return;
   const expCats = state.categories.expense;
   container.innerHTML = state.quickAdds.map((item, idx) => `
-    <div class="p-3 bg-[#0D0F14] border border-white/[0.06] rounded-2xl space-y-2">
+    <div class="p-3.5 bg-[#090B0E] border border-white/[0.07] rounded-2xl space-y-2.5">
       <div class="flex items-center justify-between">
         <span class="text-xs font-semibold text-emerald-400">Tasto #${idx + 1}</span>
-        ${state.quickAdds.length > 2 ? `<button onclick="removeQuickAddSlot(${idx})" class="text-[10px] text-rose-400 hover:underline">Rimuovi</button>` : ''}
+        ${state.quickAdds.length > 2 ? `<button onclick="removeQuickAddSlot(${idx})" class="text-[11px] text-rose-400 hover:underline font-medium">Rimuovi</button>` : ''}
       </div>
       <div class="grid grid-cols-12 gap-2">
-        <input type="text" id="qa_icon_${idx}" value="${item.icon || '🏷️'}" maxlength="4" class="col-span-3 bg-[#161922] border border-white/[0.08] rounded-xl py-1.5 text-center text-lg text-white">
-        <input type="text" id="qa_label_${idx}" value="${item.label}" placeholder="Nome" class="col-span-9 bg-[#161922] border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs font-medium text-white">
+        <input type="text" id="qa_icon_${idx}" value="${item.icon || '🏷️'}" maxlength="4" class="col-span-3 ios-input !min-h-[40px] text-center !text-lg">
+        <input type="text" id="qa_label_${idx}" value="${item.label}" placeholder="Nome" class="col-span-9 ios-input !min-h-[40px] px-3 !text-[13px] font-medium">
       </div>
       <div class="grid grid-cols-12 gap-2">
-        <input type="number" step="0.10" id="qa_amount_${idx}" value="${item.amount}" class="col-span-5 bg-[#161922] border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs font-bold text-emerald-400 num">
-        <select id="qa_cat_${idx}" class="col-span-7 bg-[#161922] border border-white/[0.08] rounded-xl px-2 py-1.5 text-xs text-white">
+        <input type="number" step="0.10" id="qa_amount_${idx}" value="${item.amount}" class="col-span-5 ios-input !min-h-[40px] px-3 !text-[13px] font-semibold !text-emerald-400 num">
+        <select id="qa_cat_${idx}" class="col-span-7 ios-input !min-h-[40px] px-2.5 !text-[13px]">
           ${expCats.map(c => `<option value="${c.name}" ${c.name === item.category ? 'selected' : ''}>${c.icon} ${c.name}</option>`).join('')}
         </select>
       </div>
@@ -849,14 +895,15 @@ window.openAddModal = function(isRecurringPreset = false) {
   const meta = getSelectedMonthMeta();
   document.getElementById('editTxId').value = '';
   document.getElementById('modalTitle').innerText = 'Nuovo Movimento';
-  document.getElementById('modalSubmitBtn').innerText = 'Salva Movimento';
+  document.getElementById('modalSubmitBtn').innerText = 'Salva';
+  document.getElementById('modalDeleteTxBtn')?.classList.add('hidden');
   document.getElementById('modalAmount').value = '';
   document.getElementById('modalNote').value = '';
   document.getElementById('modalDate').value = meta.defaultDateISO;
   document.getElementById('modalRecurring').checked = isRecurringPreset;
   setModalType('expense');
   openOverlay('addModal');
-  setTimeout(() => document.getElementById('modalAmount')?.focus(), 80);
+  setTimeout(() => document.getElementById('modalAmount')?.focus(), 140);
 };
 
 window.openEditModal = function(id) {
@@ -865,6 +912,7 @@ window.openEditModal = function(id) {
   document.getElementById('editTxId').value = tx.id;
   document.getElementById('modalTitle').innerText = 'Modifica Movimento';
   document.getElementById('modalSubmitBtn').innerText = 'Aggiorna';
+  document.getElementById('modalDeleteTxBtn')?.classList.remove('hidden');
   document.getElementById('modalAmount').value = tx.amount;
   document.getElementById('modalNote').value = tx.note;
   document.getElementById('modalDate').value = tx.date;
@@ -873,16 +921,25 @@ window.openEditModal = function(id) {
   openOverlay('addModal');
 };
 
+window.deleteTransactionFromModal = function() {
+  const editId = document.getElementById('editTxId').value;
+  if (!editId) return;
+  const tx = state.transactions.find(t => String(t.id) === String(editId));
+  if (!tx) return;
+  closeModal();
+  deleteTransaction(tx.id);
+};
+
 window.closeModal = function() { closeOverlay('addModal'); };
 
 window.setModalType = function(type, preselectedCat = null, preselectedAccId = null) {
   state.modalSelectedType = type;
   document.getElementById('typeBtnExpense').className = type === 'expense'
-    ? 'py-2 rounded-lg text-xs font-bold bg-rose-500 text-white transition'
-    : 'py-2 rounded-lg text-xs font-semibold text-[#8A92A3] transition';
+    ? 'py-2 rounded-[11px] text-[13px] font-semibold bg-rose-500 text-white transition'
+    : 'py-2 rounded-[11px] text-[13px] font-medium text-[#8E97A8] hover:text-white transition';
   document.getElementById('typeBtnIncome').className = type === 'income'
-    ? 'py-2 rounded-lg text-xs font-bold bg-emerald-500 text-[#07140E] transition'
-    : 'py-2 rounded-lg text-xs font-semibold text-[#8A92A3] transition';
+    ? 'py-2 rounded-[11px] text-[13px] font-semibold bg-emerald-500 text-[#04140C] transition'
+    : 'py-2 rounded-[11px] text-[13px] font-medium text-[#8E97A8] hover:text-white transition';
 
   const list = state.categories[type] || [];
   state.modalSelectedCategory = preselectedCat || list[0]?.name || 'Altro';
@@ -897,8 +954,8 @@ function renderModalCategoryGrid() {
   grid.innerHTML = list.map(cat => {
     const active = cat.name === state.modalSelectedCategory;
     return `
-      <button type="button" onclick="selectModalCategory('${cat.name.replace(/'/g, "\\'")}')" class="flex items-center gap-2 p-2 rounded-xl text-left text-xs font-medium border transition ${active ? 'bg-emerald-500/15 border-emerald-500/50 text-white' : 'bg-[#0D0F14] border-white/[0.06] text-[#A1A8B6] hover:border-white/[0.15]'}">
-        <span>${cat.icon}</span>
+      <button type="button" onclick="selectModalCategory('${cat.name.replace(/'/g, "\\'")}')" class="flex items-center gap-2 px-3 py-2.5 rounded-xl text-left text-xs font-medium border transition ${active ? 'bg-emerald-500/15 border-emerald-500/50 text-white' : 'bg-[#090B0E] border-white/[0.07] text-[#9AA2B1] hover:border-white/[0.16] hover:text-white'}">
+        <span class="text-[15px]">${cat.icon}</span>
         <span class="truncate">${cat.name}</span>
       </button>
     `;
@@ -952,8 +1009,8 @@ window.setTxFilter = function(type) {
     const btn = document.getElementById(`txFilter${t.charAt(0).toUpperCase() + t.slice(1)}`);
     if (!btn) return;
     btn.className = t === type
-      ? 'px-3.5 py-1.5 rounded-xl bg-emerald-500 text-[#07140E] font-bold transition whitespace-nowrap'
-      : 'px-3.5 py-1.5 rounded-xl bg-[#12141A] text-[#A1A8B6] font-medium border border-white/[0.07] transition whitespace-nowrap';
+      ? 'h-9 px-3.5 rounded-full bg-white text-black font-semibold transition whitespace-nowrap'
+      : 'h-9 px-3.5 rounded-full bg-[#101216] text-[#9AA2B1] hover:text-white font-medium border border-white/[0.08] transition whitespace-nowrap';
   });
   renderTransactionList();
 };
@@ -988,9 +1045,9 @@ function renderTxCategoryFilterUI() {
   bar.classList.toggle('hidden', !state.txCategoryFilterOpen);
 
   if (state.txCategoryFilterOpen || activeCount > 0) {
-    btn.className = 'px-3.5 py-1.5 rounded-xl bg-white/[0.14] text-white font-semibold border border-emerald-500/40 transition whitespace-nowrap flex items-center gap-1.5';
+    btn.className = 'h-9 px-3.5 rounded-full bg-white/[0.14] text-white font-semibold border border-emerald-500/45 transition whitespace-nowrap inline-flex items-center gap-1.5';
   } else {
-    btn.className = 'px-3.5 py-1.5 rounded-xl bg-[#12141A] text-[#A1A8B6] font-medium border border-white/[0.07] transition whitespace-nowrap flex items-center gap-1.5';
+    btn.className = 'h-9 px-3.5 rounded-full bg-[#101216] text-[#9AA2B1] hover:text-white font-medium border border-white/[0.08] transition whitespace-nowrap inline-flex items-center gap-1.5';
   }
 
   if (badge) {
@@ -1009,13 +1066,13 @@ function renderTxCategoryFilterUI() {
   });
 
   const clearBtn = activeCount > 0
-    ? `<button onclick="clearTxCategorySelection()" class="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-300 border border-rose-500/25 text-[11px] font-semibold whitespace-nowrap transition">Azzera (${activeCount})</button>`
+    ? `<button onclick="clearTxCategorySelection()" class="h-8 px-3 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/25 text-[11px] font-semibold whitespace-nowrap transition">Azzera (${activeCount})</button>`
     : '';
 
   row.innerHTML = clearBtn + uniqueCats.map(c => {
     const isSel = state.txSelectedCategories.includes(c.name);
     return `
-      <button onclick="toggleTxCategorySelection('${c.name.replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-xl text-[11px] font-medium whitespace-nowrap border transition flex items-center gap-1.5 ${isSel ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-300 font-semibold' : 'bg-[#12141A] border-white/[0.07] text-[#A1A8B6] hover:text-white'}">
+      <button onclick="toggleTxCategorySelection('${c.name.replace(/'/g, "\\'")}')" class="h-8 px-3 rounded-full text-[11px] font-medium whitespace-nowrap border transition inline-flex items-center gap-1.5 ${isSel ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-300 font-semibold' : 'bg-[#101216] border-white/[0.08] text-[#9AA2B1] hover:text-white'}">
         <span>${c.icon}</span>
         <span>${c.name}</span>
       </button>
@@ -1196,12 +1253,12 @@ window.loadSampleBankStatement = function() {
 
 function renderImportPreview() {
   document.getElementById('importPreviewList').innerHTML = state.parsedImportItems.map(item => `
-    <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#161922] border border-white/[0.06] text-xs gap-2">
-      <div class="truncate flex-1">
+    <div class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-[#151820] border border-white/[0.06] text-xs gap-2.5">
+      <div class="truncate flex-1 text-left">
         <span class="font-semibold text-white block truncate">${item.desc}</span>
-        <span class="text-[10px] text-[#717A8C]">${item.date} • ${item.category}</span>
+        <span class="text-[11px] text-[#858E9E]">${formatShortDateIT(item.date)} · ${item.category}</span>
       </div>
-      <span class="font-bold num ${item.type === 'expense' ? 'text-rose-400' : 'text-emerald-400'}">${item.type === 'expense' ? '-' : '+'}${item.amount.toFixed(2)} €</span>
+      <span class="font-semibold num flex-shrink-0 ${item.type === 'expense' ? 'text-rose-400' : 'text-emerald-400'}">${item.type === 'expense' ? '-' : '+'}${formatEUR(item.amount)}</span>
     </div>
   `).join('');
   document.getElementById('btnConfirmImport').disabled = state.parsedImportItems.length === 0;
@@ -1340,6 +1397,7 @@ window.openAddAssetModal = function() {
   }
   document.getElementById('editAssetId').value = '';
   document.getElementById('assetModalTitle').innerText = 'Aggiungi Strumento';
+  document.getElementById('modalDeleteAssetBtn')?.classList.add('hidden');
   document.getElementById('assetName').value = '';
   document.getElementById('assetTicker').value = '';
   document.getElementById('assetQuantity').value = '';
@@ -1356,12 +1414,22 @@ window.openEditAssetModal = function(id) {
   if (!a) return;
   document.getElementById('editAssetId').value = a.id;
   document.getElementById('assetModalTitle').innerText = 'Modifica Strumento';
+  document.getElementById('modalDeleteAssetBtn')?.classList.remove('hidden');
   document.getElementById('assetName').value = a.name;
   document.getElementById('assetTicker').value = a.ticker;
   document.getElementById('assetType').value = a.type;
   document.getElementById('assetQuantity').value = a.quantity;
   document.getElementById('assetBuyPrice').value = a.buyPrice;
   openOverlay('addAssetModal');
+};
+
+window.deleteAssetFromModal = function() {
+  const editId = document.getElementById('editAssetId').value;
+  if (!editId) return;
+  const a = state.investments.find(x => String(x.id) === String(editId));
+  if (!a) return;
+  closeAssetModal();
+  deleteAsset(a.id);
 };
 window.closeAssetModal = function() { closeOverlay('addAssetModal'); };
 
@@ -1560,39 +1628,45 @@ function renderAutoInvestments() {
   const activeTotal = state.autoInvestments.filter(p => p.active).reduce((s, p) => s + (p.amount || 0), 0);
   if (subEl) {
     subEl.innerText = activeTotal > 0
-      ? `${formatEUR(activeTotal)} / mese programmati automaticamente`
+      ? `${formatEUR(activeTotal)} / mese programmati`
       : 'Programma versamenti mensili automatici';
   }
 
   if (state.autoInvestments.length === 0) {
-    listEl.innerHTML = '<div class="p-4 rounded-2xl bg-[#0D0F14] border border-white/[0.05] text-center text-xs text-[#717A8C]">Nessun investimento automatico configurato.</div>';
+    listEl.innerHTML = '<div class="surface-card rounded-[20px] p-5 text-center text-xs text-[#858E9E]">Nessun investimento automatico configurato.</div>';
     return;
   }
 
   const curKey = getMonthKeyFromDate(new Date());
-  listEl.innerHTML = state.autoInvestments.map(rule => {
+  listEl.innerHTML = `<div class="surface-card rounded-[20px] divide-y divide-white/[0.06] overflow-hidden">` + state.autoInvestments.map(rule => {
     const asset = state.investments.find(a => a.id === rule.assetId);
     const acc = getAccountById(rule.accountId);
     const executedThisMonth = rule.lastExecutedMonth === curKey;
     return `
-      <div class="p-3 rounded-2xl bg-[#0D0F14] border border-white/[0.06] flex items-center justify-between gap-2 ${rule.active ? '' : 'opacity-60'}">
+      <div class="px-4 py-3.5 flex items-center justify-between gap-2.5 ${rule.active ? '' : 'opacity-55'}">
         <div onclick="openAutoInvestModal(${rule.id})" class="min-w-0 flex-1 cursor-pointer">
-          <div class="flex items-center gap-1.5">
-            <span class="text-xs font-semibold text-white truncate">${asset ? asset.name : 'Asset rimosso'}</span>
+          <div class="flex items-center gap-2">
+            <span class="text-[13px] font-semibold text-white truncate">${asset ? asset.name : 'Asset rimosso'}</span>
           </div>
-          <span class="text-[10px] text-[#717A8C] block mt-0.5">
-            Ogni ${rule.dayOfMonth} del mese · ${acc.name} · ${executedThisMonth ? '<span class="text-emerald-400">Eseguito</span>' : 'In programma'}
+          <span class="text-[11px] text-[#858E9E] block mt-0.5 truncate">
+            Giorno ${rule.dayOfMonth} · ${acc.name} · ${executedThisMonth ? '<span class="text-emerald-400 font-medium">Eseguito</span>' : (rule.active ? 'In programma' : 'In pausa')}
           </span>
         </div>
         <div class="flex items-center gap-1.5 flex-shrink-0">
-          <span class="text-xs font-bold text-emerald-400 num privacy-blur mr-1">${formatEUR(rule.amount)}</span>
-          <button onclick="executeAutoInvestNow(${rule.id})" title="Esegui versamento ora" class="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-[10px] font-semibold transition">Esegui</button>
-          <button onclick="toggleAutoInvestActive(${rule.id})" class="px-2 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-[#A1A8B6] text-[10px] font-medium transition">${rule.active ? 'Pausa' : 'Attiva'}</button>
-          <button onclick="deleteAutoInvest(${rule.id})" class="p-1 text-[#717A8C] hover:text-rose-400 text-xs">✕</button>
+          <span class="text-[13px] font-semibold text-emerald-400 num privacy-blur mr-1">${formatEUR(rule.amount)}</span>
+          <button onclick="executeAutoInvestNow(${rule.id})" title="Esegui versamento ora" class="h-8 px-2.5 rounded-full bg-emerald-500/12 hover:bg-emerald-500/22 text-emerald-400 border border-emerald-500/20 text-[11px] font-semibold transition">Esegui</button>
+          <button onclick="toggleAutoInvestActive(${rule.id})" title="${rule.active ? 'Metti in pausa' : 'Riattiva'}" aria-label="${rule.active ? 'Pausa' : 'Attiva'}" class="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-[#9AA2B1] hover:text-white flex items-center justify-center transition">
+            ${rule.active
+              ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25v13.5m-7.5-13.5v13.5"/></svg>'
+              : '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"/></svg>'}
+          </button>
+          <button onclick="deleteAutoInvest(${rule.id})" aria-label="Elimina PAC" class="w-8 h-8 rounded-full text-[#737C8C] hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+          </button>
         </div>
       </div>
     `;
-  }).join('');
+  }).join('') + `</div>`;
 }
 
 window.renderPacSimulator = function() {
@@ -1621,42 +1695,58 @@ window.renderPacSimulator = function() {
   document.getElementById('pacMultiplierBadge').innerText = `${proj.multiplier.toFixed(1)}x`;
 
   const svg = document.getElementById('pacChartSvg');
-  const W = 320, H = 120, padL = 8, padR = 8, padT = 10, padB = 18;
+  const W = 320, H = 136, padL = 6, padR = 8, padT = 14, padB = 22;
   const maxVal = Math.max(1, proj.finalBalance);
   const pts = proj.points;
   const stepX = (W - padL - padR) / Math.max(1, pts.length - 1);
+  const plotH = H - padT - padB;
+  const baseY = H - padB;
+  const midY = padT + plotH * 0.5;
+
+  const fmtCompact = (v) => v >= 1000000 ? `${(v / 1000000).toFixed(1)}M €` : (v >= 1000 ? `${Math.round(v / 1000)}k €` : `${Math.round(v)} €`);
 
   const balancePath = pts.map((p, i) => {
     const x = padL + i * stepX;
-    const y = H - padB - ((p.balance / maxVal) * (H - padT - padB));
+    const y = baseY - ((p.balance / maxVal) * plotH);
     return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
   }).join(' ');
-  const balanceArea = `${balancePath} L ${(padL + (pts.length - 1) * stepX).toFixed(1)} ${H - padB} L ${padL} ${H - padB} Z`;
+  const endX = (padL + (pts.length - 1) * stepX).toFixed(1);
+  const endBalY = (baseY - ((pts[pts.length - 1].balance / maxVal) * plotH)).toFixed(1);
+  const endConY = (baseY - ((pts[pts.length - 1].contributed / maxVal) * plotH)).toFixed(1);
+  const balanceArea = `${balancePath} L ${endX} ${baseY} L ${padL} ${baseY} Z`;
 
   const contribPath = pts.map((p, i) => {
     const x = padL + i * stepX;
-    const y = H - padB - ((p.contributed / maxVal) * (H - padT - padB));
+    const y = baseY - ((p.contributed / maxVal) * plotH);
     return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
   }).join(' ');
-  const contribArea = `${contribPath} L ${(padL + (pts.length - 1) * stepX).toFixed(1)} ${H - padB} L ${padL} ${H - padB} Z`;
+  const contribArea = `${contribPath} L ${endX} ${baseY} L ${padL} ${baseY} Z`;
 
   svg.innerHTML = `
     <defs>
       <linearGradient id="pacGradBal" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#10b981" stop-opacity="0.32"/>
-        <stop offset="100%" stop-color="#10b981" stop-opacity="0.01"/>
+        <stop offset="0%" stop-color="#10b981" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="#10b981" stop-opacity="0.0"/>
       </linearGradient>
       <linearGradient id="pacGradCon" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"/>
-        <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.02"/>
+        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.16"/>
+        <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.0"/>
       </linearGradient>
     </defs>
+    <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="2 3"/>
+    <line x1="${padL}" y1="${midY.toFixed(1)}" x2="${W - padR}" y2="${midY.toFixed(1)}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="2 3"/>
+    <line x1="${padL}" y1="${baseY}" x2="${W - padR}" y2="${baseY}" stroke="rgba(255,255,255,0.1)"/>
+    <text x="${padL}" y="${padT - 3}" fill="#737C8C" font-size="8.5">${fmtCompact(maxVal)}</text>
+    <text x="${padL}" y="${(midY - 3).toFixed(1)}" fill="#737C8C" font-size="8.5">${fmtCompact(maxVal / 2)}</text>
     <path d="${balanceArea}" fill="url(#pacGradBal)"/>
     <path d="${contribArea}" fill="url(#pacGradCon)"/>
-    <path d="${balancePath}" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round"/>
-    <path d="${contribPath}" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="4 3"/>
-    <text x="${padL}" y="${H - 3}" fill="#717A8C" font-size="9">Oggi</text>
-    <text x="${W - padR}" y="${H - 3}" text-anchor="end" fill="#10b981" font-size="9" font-weight="600">+${years} anni</text>
+    <path d="${balancePath}" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${contribPath}" fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="4 3" stroke-linecap="round"/>
+    <circle cx="${endX}" cy="${endBalY}" r="3.5" fill="#10b981" stroke="#0D0F14" stroke-width="1.5"/>
+    <circle cx="${endX}" cy="${endConY}" r="3" fill="#38bdf8" stroke="#0D0F14" stroke-width="1.5"/>
+    <text x="${padL}" y="${H - 5}" fill="#858E9E" font-size="9.5">Oggi</text>
+    <text x="${(W / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle" fill="#737C8C" font-size="9.5">+${Math.round(years / 2)}a</text>
+    <text x="${W - padR}" y="${H - 5}" text-anchor="end" fill="#34D399" font-size="9.5" font-weight="600">+${years} anni</text>
   `;
 };
 
@@ -1764,17 +1854,19 @@ window.closeCategoryManager = function() {
 };
 window.setCatMgrTab = function(type) {
   state.catMgrActiveTab = type;
-  document.getElementById('catMgrTabExpense').className = type === 'expense' ? 'py-2 rounded-lg text-xs font-bold bg-rose-500 text-white' : 'py-2 rounded-lg text-xs font-semibold text-[#8A92A3]';
-  document.getElementById('catMgrTabIncome').className = type === 'income' ? 'py-2 rounded-lg text-xs font-bold bg-emerald-500 text-[#07140E]' : 'py-2 rounded-lg text-xs font-semibold text-[#8A92A3]';
+  document.getElementById('catMgrTabExpense').className = type === 'expense' ? 'py-2 rounded-[11px] text-[13px] font-semibold bg-rose-500 text-white transition' : 'py-2 rounded-[11px] text-[13px] font-medium text-[#8E97A8] hover:text-white transition';
+  document.getElementById('catMgrTabIncome').className = type === 'income' ? 'py-2 rounded-[11px] text-[13px] font-semibold bg-emerald-500 text-[#04140C] transition' : 'py-2 rounded-[11px] text-[13px] font-medium text-[#8E97A8] hover:text-white transition';
   renderCategoryManagerList();
 };
 
 function renderCategoryManagerList() {
   const list = state.categories[state.catMgrActiveTab] || [];
   document.getElementById('catMgrList').innerHTML = list.map(c => `
-    <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#0D0F14] border border-white/[0.06]">
-      <span class="text-xs font-medium text-white">${c.icon} ${c.name}</span>
-      <button onclick="deleteCategory('${c.name.replace(/'/g, "\\'")}')" class="text-[11px] text-rose-400 hover:text-rose-300 font-medium">Elimina</button>
+    <div class="flex items-center justify-between px-3.5 py-2.5">
+      <span class="text-[13px] font-medium text-white flex items-center gap-2.5"><span>${c.icon}</span><span>${c.name}</span></span>
+      <button onclick="deleteCategory('${c.name.replace(/'/g, "\\'")}')" aria-label="Elimina categoria" class="w-8 h-8 rounded-full text-[#737C8C] hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+      </button>
     </div>
   `).join('');
 }
@@ -1822,9 +1914,9 @@ window.openInsightDetail = function(idx) {
     warning: 'bg-amber-500/15 text-amber-300',
     danger: 'bg-rose-500/15 text-rose-400',
     tip: 'bg-sky-500/15 text-sky-400',
-    info: 'bg-white/[0.08] text-[#D0D5DD]'
+    info: 'bg-white/[0.08] text-[#DCE1EA]'
   };
-  badgeEl.className = `inline-block text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded mb-1.5 ${badgeColors[ins.type] || badgeColors.info}`;
+  badgeEl.className = `inline-block text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full mb-1.5 ${badgeColors[ins.type] || badgeColors.info}`;
 
   document.getElementById('insightDetailTitle').innerText = ins.title;
   document.getElementById('insightDetailBody').innerText = ins.details || ins.text;
@@ -1841,8 +1933,8 @@ window.openInsightDetail = function(idx) {
 
   const stepsEl = document.getElementById('insightDetailSteps');
   stepsEl.innerHTML = (ins.steps || []).map((s, i) => `
-    <li class="flex items-start gap-2.5 text-xs text-[#D0D5DD] bg-[#0D0F14] p-2.5 rounded-xl border border-white/[0.05]">
-      <span class="w-5 h-5 rounded-md bg-emerald-500/15 text-emerald-400 font-bold text-[10px] flex items-center justify-center flex-shrink-0 mt-0.5">${i + 1}</span>
+    <li class="flex items-start gap-2.5 text-[13px] text-[#DCE1EA] bg-[#090B0E] px-3.5 py-3 rounded-2xl border border-white/[0.06]">
+      <span class="w-5 h-5 rounded-full bg-emerald-500/15 text-emerald-400 font-semibold text-[11px] flex items-center justify-center flex-shrink-0 mt-0.5 num">${i + 1}</span>
       <span class="leading-relaxed">${s}</span>
     </li>
   `).join('');
@@ -1943,7 +2035,7 @@ window.toggleVoiceRecognition = function() {
       isListeningVoice = true;
       statusBar?.classList.remove('hidden');
       if (statusText) statusText.innerText = 'In ascolto... parla ora';
-      if (micBtn) micBtn.className = 'p-2.5 rounded-xl bg-rose-500/20 text-rose-400 border border-rose-500/40 transition flex-shrink-0';
+      if (micBtn) micBtn.className = 'w-11 h-11 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/45 flex items-center justify-center transition flex-shrink-0 active:scale-95';
     };
 
     speechRecognition.onresult = (event) => {
@@ -1986,7 +2078,7 @@ window.stopVoiceRecognition = function() {
   }
   document.getElementById('voiceStatusBar')?.classList.add('hidden');
   const micBtn = document.getElementById('voiceMicBtn');
-  if (micBtn) micBtn.className = 'p-2.5 rounded-xl bg-[#181B23] hover:bg-[#1F2430] text-[#D0D5DD] hover:text-white border border-white/[0.09] transition flex-shrink-0';
+  if (micBtn) micBtn.className = 'w-11 h-11 rounded-full bg-[#171A21] hover:bg-[#20242E] text-[#DCE1EA] hover:text-white border border-white/[0.09] flex items-center justify-center transition flex-shrink-0 active:scale-95';
 };
 
 function appendChatBubble(role, text, source = '') {
@@ -1997,20 +2089,25 @@ function appendChatBubble(role, text, source = '') {
     wrapper.className = 'flex justify-end';
     wrapper.innerHTML = `
       <div class="bg-emerald-500/15 border border-emerald-500/25 text-white rounded-2xl rounded-tr-md px-3.5 py-2.5 max-w-[85%]">
-        <p class="text-xs leading-relaxed">${text.replace(/</g, '&lt;')}</p>
+        <p class="text-[13px] leading-relaxed">${text.replace(/</g, '&lt;')}</p>
       </div>
     `;
   } else {
     const safeSpeak = text.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, ' ');
     wrapper.className = 'flex items-start gap-2.5';
     wrapper.innerHTML = `
-      <div class="w-6 h-6 rounded-lg bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-[10px] font-bold text-emerald-400 flex-shrink-0 mt-0.5">AI</div>
-      <div class="bg-[#161922] border border-white/[0.06] rounded-2xl rounded-tl-md px-3.5 py-2.5 max-w-[88%] space-y-1.5">
-        <p class="text-xs text-[#E4E7EC] leading-relaxed">${text.replace(/</g, '&lt;')}</p>
+      <div class="w-7 h-7 rounded-full bg-white/[0.07] border border-white/[0.09] flex items-center justify-center text-emerald-400 flex-shrink-0 mt-0.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18m0-18l-3.5 3.5M12 3l3.5 3.5M5 12h14"/></svg>
+      </div>
+      <div class="bg-[#151820] border border-white/[0.07] rounded-2xl rounded-tl-md px-3.5 py-2.5 max-w-[88%] space-y-2">
+        <p class="text-[13px] text-[#E6EAF2] leading-relaxed">${text.replace(/</g, '&lt;')}</p>
         ${source ? `
-          <div class="flex items-center justify-between gap-3 pt-1 border-t border-white/[0.04]">
-            <span class="text-[10px] text-[#717A8C]">${source}</span>
-            <button onclick="speakCoachText('${safeSpeak}')" class="text-[10px] text-emerald-400 hover:text-emerald-300 font-medium">Ascolta</button>
+          <div class="flex items-center justify-between gap-3 pt-1.5 border-t border-white/[0.06]">
+            <span class="text-[10px] text-[#858E9E]">${source}</span>
+            <button onclick="speakCoachText('${safeSpeak}')" class="text-[11px] text-emerald-400 hover:text-emerald-300 font-medium inline-flex items-center gap-1">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z"/></svg>
+              <span>Ascolta</span>
+            </button>
           </div>
         ` : ''}
       </div>
@@ -2096,15 +2193,31 @@ function renderSummaryMetrics() {
   const pctRemaining = income > 0 ? Math.max(0, Math.min(100, (remainingBalance / income) * 100)) : 0;
 
   document.getElementById('heroBalanceLabel').innerText = meta.isPastMonth
-    ? `Saldo Finale • ${meta.label}`
-    : (meta.isFutureMonth ? `Previsione • ${meta.label}` : 'Disponibilità Residua');
+    ? `Saldo Finale · ${meta.label}`
+    : (meta.isFutureMonth ? `Previsione · ${meta.label}` : 'Disponibilità Residua');
 
   document.getElementById('heroPeriodSub').innerText = meta.isCurrentMonth ? 'questo mese' : meta.label.toLowerCase();
-  document.getElementById('totalRemainingAmount').innerText = formatEUR(remainingBalance);
-  document.getElementById('budgetProgressBar').style.width = `${pctRemaining}%`;
-  document.getElementById('budgetPercentBadge').innerText = meta.isPastMonth
-    ? `Chiusura · ${pctRemaining.toFixed(0)}%`
-    : `${pctRemaining.toFixed(1)}% rimasto`;
+  document.getElementById('totalRemainingAmount').innerHTML = formatEURStyled(remainingBalance);
+
+  const bar = document.getElementById('budgetProgressBar');
+  if (bar) {
+    bar.style.width = `${pctRemaining}%`;
+    bar.className = `h-full rounded-full transition-all duration-500 ${pctRemaining >= 30 ? 'bg-emerald-500' : pctRemaining >= 10 ? 'bg-amber-400' : 'bg-rose-500'}`;
+  }
+
+  const pctBadge = document.getElementById('budgetPercentBadge');
+  if (pctBadge) {
+    pctBadge.innerText = meta.isPastMonth
+      ? `Chiusura · ${pctRemaining.toFixed(0)}%`
+      : `${pctRemaining.toFixed(1)}% rimasto`;
+    pctBadge.className = `text-[11px] font-semibold px-2.5 py-0.5 rounded-full border num ${
+      pctRemaining >= 30
+        ? 'bg-emerald-500/12 text-emerald-400 border-emerald-500/20'
+        : pctRemaining >= 10
+          ? 'bg-amber-400/12 text-amber-300 border-amber-400/25'
+          : 'bg-rose-500/12 text-rose-400 border-rose-500/25'
+    }`;
+  }
 
   document.getElementById('totalIncome').innerText = `+${formatEUR(income)}`;
   document.getElementById('totalExpense').innerText = `-${formatEUR(expense)}`;
@@ -2133,7 +2246,7 @@ function renderSummaryMetrics() {
 
     document.getElementById('safeToSpendAmount').innerText = formatEUR(safeDaily);
     document.getElementById('safeToSpendSubtitle').innerText = state.deductGoalsFromSafe && totalGoalMonthlyQuota > 0
-      ? `Al netto di ${totalGoalMonthlyQuota.toFixed(0)} € obiettivi (${remainingDays} gg rimasti)`
+      ? `Al netto di ${totalGoalMonthlyQuota.toFixed(0)} € obiettivi · ${remainingDays} gg rimasti`
       : `Diviso per ${remainingDays} giorni rimasti`;
   }
 
@@ -2172,7 +2285,7 @@ function renderAiCoachAndWrapped() {
     homeRing.style.stroke = data.color;
     homeNum.innerText = data.score;
     homeGrade.innerText = data.grade;
-    homeGrade.className = `text-[10px] font-semibold px-1.5 py-0.5 rounded border ${data.badgeClass}`;
+    homeGrade.className = `text-[10px] font-semibold px-2 py-0.5 rounded-full border ${data.badgeClass}`;
     if (data.insights[0]) homeTeaser.innerText = data.insights[0].title;
     else homeTeaser.innerText = `Nessun movimento registrato in ${meta.label}`;
   }
@@ -2186,7 +2299,7 @@ function renderAiCoachAndWrapped() {
     document.getElementById('aiMainScoreValue').innerText = data.score;
     const badge = document.getElementById('aiScoreGradeBadge');
     badge.innerText = data.grade;
-    badge.className = `px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${data.badgeClass}`;
+    badge.className = `px-2.5 py-1 rounded-full text-[11px] font-semibold border ${data.badgeClass}`;
   }
 
   // Pillars
@@ -2197,11 +2310,11 @@ function renderAiCoachAndWrapped() {
       const barColor = pct >= 75 ? 'bg-emerald-500' : pct >= 50 ? 'bg-amber-400' : 'bg-rose-500';
       return `
         <div>
-          <div class="flex justify-between text-[11px] mb-1">
-            <span class="font-medium text-[#D0D5DD]">${p.name}</span>
-            <span class="text-[#8A92A3] num">${p.detail} <strong class="text-white">(${p.score}/${p.max})</strong></span>
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="font-medium text-[#DCE1EA]">${p.name}</span>
+            <span class="text-[#858E9E] num">${p.detail} <strong class="text-white font-semibold">(${p.score}/${p.max})</strong></span>
           </div>
-          <div class="w-full bg-white/[0.06] h-1.5 rounded-full overflow-hidden">
+          <div class="w-full bg-white/[0.07] h-1.5 rounded-full overflow-hidden">
             <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width:${pct}%"></div>
           </div>
         </div>
@@ -2209,44 +2322,42 @@ function renderAiCoachAndWrapped() {
     }).join('');
   }
 
-  // Clickable Actionable Insights
+  // Clickable Actionable Insights (Unified Hairline List with Left Accent Bar)
   const insightsEl = document.getElementById('aiInsightsList');
   if (insightsEl) {
     if (data.insights.length === 0) {
-      insightsEl.innerHTML = `<div class="surface-card rounded-2xl p-5 text-center text-xs text-[#717A8C]">Registra movimenti in ${meta.label} per generare consigli personalizzati.</div>`;
+      insightsEl.innerHTML = `<div class="surface-card rounded-[20px] p-5 text-center text-xs text-[#858E9E]">Registra movimenti in ${meta.label} per generare consigli personalizzati.</div>`;
     } else {
       const visibleInsights = state.isPro ? data.insights : data.insights.slice(0, 1);
       const lockHtml = !state.isPro && data.insights.length > 1
-        ? `<div onclick="openPremiumModal()" class="p-3.5 rounded-2xl bg-amber-400/10 border border-amber-400/25 text-center cursor-pointer hover:bg-amber-400/15 transition">
+        ? `<button type="button" onclick="openPremiumModal()" class="w-full mt-2.5 px-4 py-3.5 rounded-[20px] bg-amber-400/10 border border-amber-400/25 text-center hover:bg-amber-400/15 transition">
              <span class="text-xs font-semibold text-amber-300 block">Sblocca altri ${data.insights.length - 1} consigli personalizzati</span>
-             <span class="text-[10px] text-[#8A92A3]">Disponibili con SpeseSmart Pro</span>
-           </div>`
+             <span class="text-[11px] text-[#9AA2B1]">Disponibili con SpeseSmart Pro</span>
+           </button>`
         : '';
 
-      const dotColors = {
+      const barColors = {
         positive: 'bg-emerald-400',
         warning: 'bg-amber-400',
         danger: 'bg-rose-400',
         tip: 'bg-sky-400',
-        info: 'bg-[#8A92A3]'
+        info: 'bg-[#858E9E]'
       };
 
-      insightsEl.innerHTML = visibleInsights.map((ins, idx) => `
-        <button type="button" onclick="openInsightDetail(${idx})" class="w-full text-left surface-card hover:border-white/[0.16] rounded-2xl p-4 flex items-center justify-between gap-3 transition group active:scale-[0.99]">
-          <div class="flex items-start gap-3 min-w-0">
-            <span class="w-2 h-2 rounded-full ${dotColors[ins.type] || dotColors.info} flex-shrink-0 mt-1.5"></span>
-            <div class="min-w-0">
-              <div class="flex items-center gap-2 mb-0.5">
-                <span class="text-[10px] font-semibold uppercase tracking-wider text-[#717A8C]">${ins.badge || 'Consiglio'}</span>
-                ${ins.impactMonthly > 0 ? `<span class="text-[10px] font-semibold text-emerald-400 num">~${ins.impactMonthly} €/mese</span>` : ''}
-              </div>
-              <h4 class="text-xs font-semibold text-white group-hover:text-emerald-300 transition">${ins.title}</h4>
-              <p class="text-[11px] text-[#8A92A3] mt-0.5 leading-relaxed line-clamp-2">${ins.text}</p>
+      insightsEl.innerHTML = `<div class="surface-card rounded-[20px] divide-y divide-white/[0.06] overflow-hidden">` + visibleInsights.map((ins, idx) => `
+        <button type="button" onclick="openInsightDetail(${idx})" class="w-full text-left px-4 py-3.5 hover:bg-white/[0.025] flex items-center justify-between gap-3 transition group relative">
+          <span class="w-[3px] self-stretch rounded-full ${barColors[ins.type] || barColors.info} flex-shrink-0 my-0.5"></span>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2 mb-0.5">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-[#858E9E]">${ins.badge || 'Consiglio'}</span>
+              ${ins.impactMonthly > 0 ? `<span class="text-[10px] font-semibold px-2 py-0.2 rounded-full bg-emerald-500/12 text-emerald-400 num">~${ins.impactMonthly} €/mese</span>` : ''}
             </div>
+            <h4 class="text-[13px] font-semibold text-white group-hover:text-emerald-300 transition leading-snug">${ins.title}</h4>
+            <p class="text-xs text-[#9AA2B1] mt-0.5 leading-relaxed line-clamp-2">${ins.text}</p>
           </div>
-          <svg class="w-4 h-4 text-[#5F6777] group-hover:text-white group-hover:translate-x-0.5 transition flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+          <svg class="w-4 h-4 text-[#737C8C] group-hover:text-white group-hover:translate-x-0.5 transition flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
         </button>
-      `).join('') + lockHtml;
+      `).join('') + `</div>` + lockHtml;
     }
   }
 
@@ -2258,7 +2369,7 @@ function renderAiCoachAndWrapped() {
   setTxt('wrappedNetSavings', formatEUR(w.netSavings, true));
   setTxt('wrappedSavingsRate', `${w.savingsRate.toFixed(1)}% delle entrate`);
   setTxt('wrappedAvgDaily', `${formatEUR(w.avgDailySpend)} / gg`);
-  setTxt('wrappedPeakDay', w.peakDay);
+  setTxt('wrappedPeakDay', formatShortDateIT(w.peakDay));
   setTxt('wrappedPeakAmt', formatEUR(w.peakDayAmount));
 }
 
@@ -2268,44 +2379,44 @@ function renderHomeRecentList() {
   if (!container) return;
 
   const meta = getSelectedMonthMeta();
-  if (heading) heading.innerText = `Movimenti • ${meta.label}`;
+  if (heading) heading.innerText = `Movimenti · ${meta.label}`;
 
   const monthTxs = getTransactionsForMonth(meta.key).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const recent = monthTxs.slice(0, 5);
 
   if (recent.length === 0) {
-    container.innerHTML = `<div class="surface-card rounded-2xl p-5 text-center text-xs text-[#717A8C]">Nessun movimento registrato in ${meta.label}.</div>`;
+    container.innerHTML = `<div class="surface-card rounded-[20px] p-6 text-center text-xs text-[#858E9E]">Nessun movimento registrato in ${meta.label}.</div>`;
     return;
   }
 
-  container.innerHTML = recent.map(tx => {
+  container.innerHTML = `<div class="surface-card rounded-[20px] divide-y divide-white/[0.06] overflow-hidden">` + recent.map(tx => {
     const metaCat = getCategoryMeta(tx.category, tx.type);
     const acc = getAccountById(tx.accountId);
     return `
-      <div onclick="openEditModal(${tx.id})" class="surface-card hover:border-white/[0.15] p-3 rounded-2xl flex items-center justify-between cursor-pointer transition">
+      <button type="button" onclick="openEditModal(${tx.id})" class="w-full text-left px-4 py-3.5 hover:bg-white/[0.025] active:bg-white/[0.04] flex items-center justify-between gap-3 transition">
         <div class="flex items-center gap-3 min-w-0">
-          <span class="w-9 h-9 rounded-xl bg-[#0D0F14] border border-white/[0.06] flex items-center justify-center text-base flex-shrink-0">${metaCat.icon}</span>
+          <span class="w-10 h-10 rounded-[13px] bg-white/[0.04] border border-white/[0.07] flex items-center justify-center text-[17px] flex-shrink-0">${metaCat.icon}</span>
           <div class="min-w-0">
-            <span class="text-xs font-semibold text-white block truncate">${tx.note}</span>
-            <span class="text-[10px] text-[#717A8C] block truncate">${tx.category} · ${acc.name} · ${tx.date}</span>
+            <span class="text-[13.5px] font-semibold text-white block truncate leading-tight">${tx.note}</span>
+            <span class="text-[11.5px] text-[#858E9E] block truncate mt-0.5">${tx.category} · ${acc.name} · ${formatShortDateIT(tx.date)}</span>
           </div>
         </div>
-        <span class="text-xs font-bold num ${tx.type === 'income' ? 'text-emerald-400' : 'text-rose-400'} privacy-blur flex-shrink-0 ml-2">
+        <span class="text-[14px] font-semibold num ${tx.type === 'income' ? 'text-emerald-400' : 'text-[#F5F7FA]'} privacy-blur flex-shrink-0">
           ${tx.type === 'income' ? '+' : '-'}${formatEUR(tx.amount)}
         </span>
-      </div>
+      </button>
     `;
-  }).join('');
+  }).join('') + `</div>`;
 }
 
 window.setChartType = function(type) {
   state.activeChartType = type;
   document.getElementById('chartTabExpense').className = type === 'expense'
-    ? 'px-3 py-1 rounded-lg font-semibold bg-white/[0.12] text-white transition'
-    : 'px-3 py-1 rounded-lg font-semibold text-[#717A8C] hover:text-white transition';
+    ? 'px-3 py-1 rounded-[10px] font-semibold segmented-btn-active transition'
+    : 'px-3 py-1 rounded-[10px] font-medium segmented-btn-idle hover:text-white transition';
   document.getElementById('chartTabIncome').className = type === 'income'
-    ? 'px-3 py-1 rounded-lg font-semibold bg-white/[0.12] text-white transition'
-    : 'px-3 py-1 rounded-lg font-semibold text-[#717A8C] hover:text-white transition';
+    ? 'px-3 py-1 rounded-[10px] font-semibold segmented-btn-active transition'
+    : 'px-3 py-1 rounded-[10px] font-medium segmented-btn-idle hover:text-white transition';
   renderChart();
 };
 
@@ -2328,19 +2439,21 @@ function renderChart() {
 
   const entries = Object.entries(totals).sort((a, b) => b[1] - a[1]);
   if (entries.length === 0) {
-    svg.innerHTML = '<circle cx="50" cy="50" r="38" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="11"/>';
-    legend.innerHTML = `<p class="text-xs text-[#717A8C] text-center py-4">Nessun movimento in ${meta.label}</p>`;
+    svg.innerHTML = '<circle cx="50" cy="50" r="38" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="10"/>';
+    legend.innerHTML = `<p class="text-xs text-[#858E9E] text-center py-4">Nessun movimento in ${meta.label}</p>`;
     return;
   }
 
   const circ = 2 * Math.PI * 38;
+  const gap = entries.length > 1 ? 2.4 : 0;
   let offset = 0;
-  svg.innerHTML = entries.map(([cat, val]) => {
+  svg.innerHTML = `<circle cx="50" cy="50" r="38" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="10"/>` + entries.map(([cat, val]) => {
     const metaCat = getCategoryMeta(cat, state.activeChartType);
     const pct = val / sum;
-    const dash = pct * circ;
-    const el = `<circle cx="50" cy="50" r="38" fill="none" stroke="${metaCat.color}" stroke-width="11" stroke-dasharray="${dash} ${circ}" stroke-dashoffset="${-offset}" />`;
-    offset += dash;
+    const rawDash = pct * circ;
+    const dash = Math.max(1.5, rawDash - gap);
+    const el = `<circle cx="50" cy="50" r="38" fill="none" stroke="${metaCat.color}" stroke-width="10" stroke-dasharray="${dash.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" />`;
+    offset += rawDash;
     return el;
   }).join('');
 
@@ -2349,12 +2462,12 @@ function renderChart() {
     const pct = ((val / sum) * 100).toFixed(1);
     return `
       <div>
-        <div class="flex items-center justify-between text-xs mb-1">
-          <span class="font-medium text-[#D0D5DD] truncate">${metaCat.icon} ${cat}</span>
-          <span class="font-semibold text-white num privacy-blur">${formatEUR(val)} <span class="text-[10px] text-[#717A8C]">(${pct}%)</span></span>
+        <div class="flex items-center justify-between text-xs mb-1.5 gap-2">
+          <span class="font-medium text-[#E5E9F0] truncate flex items-center gap-1.5"><span>${metaCat.icon}</span><span class="truncate">${cat}</span></span>
+          <span class="font-semibold text-white num privacy-blur flex-shrink-0">${formatEUR(val)} <span class="text-[11px] text-[#858E9E] font-normal">${pct}%</span></span>
         </div>
         <div class="w-full bg-white/[0.06] h-1.5 rounded-full overflow-hidden">
-          <div class="h-full rounded-full" style="width:${pct}%; background:${metaCat.color}"></div>
+          <div class="h-full rounded-full transition-all duration-500" style="width:${pct}%; background:${metaCat.color}"></div>
         </div>
       </div>
     `;
@@ -2382,34 +2495,57 @@ window.renderTransactionList = function() {
   }).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
   if (filtered.length === 0) {
-    container.innerHTML = `<div class="surface-card rounded-2xl p-6 text-center text-xs text-[#717A8C]">Nessun movimento trovato in ${meta.label}</div>`;
+    container.innerHTML = `<div class="surface-card rounded-[20px] p-7 text-center text-xs text-[#858E9E]">Nessun movimento trovato in ${meta.label}</div>`;
     return;
   }
 
-  container.innerHTML = filtered.map(tx => {
-    const metaCat = getCategoryMeta(tx.category, tx.type);
-    const acc = getAccountById(tx.accountId);
-    return `
-      <div class="surface-card p-3 rounded-2xl flex items-center justify-between gap-2">
-        <div onclick="openEditModal(${tx.id})" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer">
-          <span class="w-9 h-9 rounded-xl bg-[#0D0F14] border border-white/[0.06] flex items-center justify-center text-base flex-shrink-0">${metaCat.icon}</span>
-          <div class="min-w-0">
-            <span class="text-xs font-semibold text-white block truncate">
-              ${tx.note}
-              ${tx.recurring ? '<span class="text-[9px] text-[#A1A8B6] bg-white/[0.08] px-1.5 py-0.5 rounded ml-1">Fissa</span>' : ''}
-            </span>
-            <span class="text-[10px] text-[#717A8C] block truncate">${tx.category} · ${acc.name} · ${tx.date}</span>
-          </div>
-        </div>
-        <div class="flex items-center gap-2 flex-shrink-0">
-          <span class="text-xs font-bold num ${tx.type === 'income' ? 'text-emerald-400' : 'text-rose-400'} privacy-blur">
-            ${tx.type === 'income' ? '+' : '-'}${formatEUR(tx.amount)}
-          </span>
-          <button onclick="deleteTransaction(${tx.id})" title="Elimina" class="p-1.5 rounded-lg bg-[#0D0F14] hover:bg-rose-500/15 text-[#717A8C] hover:text-rose-400 text-xs transition">✕</button>
-        </div>
+  // Group chronologically by date (Apple Wallet / Revolut ledger style)
+  const groups = [];
+  const groupMap = {};
+  filtered.forEach(tx => {
+    const key = tx.date || 'Senza data';
+    if (!groupMap[key]) {
+      groupMap[key] = { date: key, items: [], net: 0 };
+      groups.push(groupMap[key]);
+    }
+    groupMap[key].items.push(tx);
+    groupMap[key].net += tx.type === 'income' ? tx.amount : -tx.amount;
+  });
+
+  container.innerHTML = groups.map(grp => `
+    <div>
+      <div class="flex items-center justify-between px-1 mb-1.5">
+        <span class="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#858E9E]">${formatShortDateIT(grp.date)}</span>
+        <span class="text-[11px] font-medium num privacy-blur ${grp.net >= 0 ? 'text-emerald-400' : 'text-[#858E9E]'}">${formatEUR(grp.net, true)}</span>
       </div>
-    `;
-  }).join('');
+      <div class="surface-card rounded-[20px] divide-y divide-white/[0.06] overflow-hidden">
+        ${grp.items.map(tx => {
+          const metaCat = getCategoryMeta(tx.category, tx.type);
+          const acc = getAccountById(tx.accountId);
+          return `
+            <button type="button" onclick="openEditModal(${tx.id})" class="w-full text-left px-4 py-3.5 hover:bg-white/[0.025] active:bg-white/[0.04] flex items-center justify-between gap-3 transition">
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                <span class="w-10 h-10 rounded-[13px] bg-white/[0.04] border border-white/[0.07] flex items-center justify-center text-[17px] flex-shrink-0">${metaCat.icon}</span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[13.5px] font-semibold text-white truncate leading-tight">${tx.note}</span>
+                    ${tx.recurring ? '<span class="text-[10px] text-[#9AA2B1] bg-white/[0.07] px-1.5 py-0.2 rounded-md flex-shrink-0">Fissa</span>' : ''}
+                  </div>
+                  <span class="text-[11.5px] text-[#858E9E] block truncate mt-0.5">${tx.category} · ${acc.name}</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="text-[14px] font-semibold num ${tx.type === 'income' ? 'text-emerald-400' : 'text-[#F5F7FA]'} privacy-blur">
+                  ${tx.type === 'income' ? '+' : '-'}${formatEUR(tx.amount)}
+                </span>
+                <svg class="w-3.5 h-3.5 text-[#5E6778]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+              </div>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `).join('');
 };
 
 function renderInvestments() {
@@ -2431,10 +2567,23 @@ function renderInvestments() {
   const goalsSaved = state.goals.reduce((s, g) => s + (g.current || 0), 0);
   const netWorth = Math.max(0, accountsTotal) + goalsSaved + totalValue;
 
-  document.getElementById('portfolioTotalValue').innerText = formatEUR(totalValue);
-  document.getElementById('portfolioPLBadge').innerText = `${formatEUR(gain, true)} (${gainPct >= 0 ? '+' : ''}${gainPct.toFixed(1)}%)`;
+  document.getElementById('portfolioTotalValue').innerHTML = formatEURStyled(totalValue);
+  const plBadge = document.getElementById('portfolioPLBadge');
+  if (plBadge) {
+    plBadge.innerText = `${formatEUR(gain, true)} (${gainPct >= 0 ? '+' : ''}${gainPct.toFixed(1)}%)`;
+    plBadge.className = `text-xs font-semibold px-2.5 py-0.5 rounded-full border num privacy-blur ${
+      gain >= 0
+        ? 'bg-emerald-500/12 text-emerald-400 border-emerald-500/20'
+        : 'bg-rose-500/12 text-rose-400 border-rose-500/25'
+    }`;
+  }
+
   document.getElementById('portfolioInvestedCapital').innerText = formatEUR(totalCost);
-  document.getElementById('portfolioTotalGain').innerText = formatEUR(gain, true);
+  const gainEl = document.getElementById('portfolioTotalGain');
+  if (gainEl) {
+    gainEl.innerText = formatEUR(gain, true);
+    gainEl.className = `text-[14px] font-semibold num privacy-blur mt-0.5 block ${gain >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+  }
   document.getElementById('totalNetWorthAmount').innerText = formatEUR(netWorth);
   document.getElementById('investmentTotalCount').innerText = `${state.investments.length} titoli`;
 
@@ -2454,44 +2603,61 @@ function renderInvestments() {
   const colors = { 'ETF & Azioni': '#38bdf8', 'Obbligazioni & BTP': '#10b981', 'Conti Deposito': '#f59e0b', 'Criptovalute': '#f97316', 'Oro & Materie Prime': '#eab308' };
   const entries = Object.entries(byType).sort((a, b) => b[1] - a[1]);
   const circ = 2 * Math.PI * 38;
+  const gap = entries.length > 1 ? 2.4 : 0;
   let offset = 0;
-  svg.innerHTML = entries.map(([type, val]) => {
-    const dash = (val / Math.max(1, totalValue)) * circ;
-    const el = `<circle cx="50" cy="50" r="38" fill="none" stroke="${colors[type] || '#38bdf8'}" stroke-width="11" stroke-dasharray="${dash} ${circ}" stroke-dashoffset="${-offset}" />`;
-    offset += dash;
-    return el;
-  }).join('');
+
+  if (entries.length === 0) {
+    svg.innerHTML = '<circle cx="50" cy="50" r="38" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="10"/>';
+  } else {
+    svg.innerHTML = `<circle cx="50" cy="50" r="38" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="10"/>` + entries.map(([type, val]) => {
+      const rawDash = (val / Math.max(1, totalValue)) * circ;
+      const dash = Math.max(1.5, rawDash - gap);
+      const el = `<circle cx="50" cy="50" r="38" fill="none" stroke="${colors[type] || '#38bdf8'}" stroke-width="10" stroke-dasharray="${dash.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" />`;
+      offset += rawDash;
+      return el;
+    }).join('');
+  }
 
   legend.innerHTML = entries.map(([type, val]) => {
     const pct = ((val / Math.max(1, totalValue)) * 100).toFixed(1);
     return `
-      <div class="flex items-center justify-between text-[11px]">
-        <span class="flex items-center gap-1.5 text-[#D0D5DD]"><span class="w-2 h-2 rounded-full" style="background:${colors[type] || '#38bdf8'}"></span>${type}</span>
-        <span class="font-semibold text-white num privacy-blur">${pct}%</span>
+      <div class="flex items-center justify-between text-xs gap-2">
+        <span class="flex items-center gap-2 text-[#DCE1EA] truncate"><span class="w-2 h-2 rounded-full flex-shrink-0" style="background:${colors[type] || '#38bdf8'}"></span><span class="truncate">${type}</span></span>
+        <span class="font-semibold text-white num privacy-blur flex-shrink-0">${pct}%</span>
       </div>
     `;
   }).join('');
 
-  document.getElementById('investmentsList').innerHTML = state.investments.map(a => {
+  const listEl = document.getElementById('investmentsList');
+  if (state.investments.length === 0) {
+    listEl.innerHTML = '<div class="surface-card rounded-[20px] p-6 text-center text-xs text-[#858E9E]">Nessuno strumento in portafoglio.</div>';
+    return;
+  }
+
+  listEl.innerHTML = `<div class="surface-card rounded-[20px] divide-y divide-white/[0.06] overflow-hidden">` + state.investments.map(a => {
     const val = a.quantity * a.currentPrice;
     const pl = val - (a.quantity * a.buyPrice);
     const plPct = (pl / Math.max(0.01, a.quantity * a.buyPrice)) * 100;
+    const shortTicker = (a.ticker || 'AST').split(':').pop().slice(0, 5).replace(/[^A-Z0-9]+$/i, '') || 'AST';
+    const accent = colors[a.type] || '#38bdf8';
     return `
-      <div class="surface-card p-3.5 rounded-2xl flex items-center justify-between gap-2">
-        <div onclick="openEditAssetModal(${a.id})" class="min-w-0 flex-1 cursor-pointer">
-          <span class="text-xs font-semibold text-white block truncate">${a.name}</span>
-          <span class="text-[10px] text-[#717A8C] num">${a.ticker} · ${a.quantity} quote · PMC ${formatEUR(a.buyPrice)}</span>
-        </div>
-        <div class="text-right flex items-center gap-2">
-          <div>
-            <span class="text-xs font-bold text-white block num privacy-blur">${formatEUR(val)}</span>
-            <span class="text-[10px] font-semibold num ${pl >= 0 ? 'text-emerald-400' : 'text-rose-400'} privacy-blur">${plPct >= 0 ? '+' : ''}${plPct.toFixed(1)}%</span>
+      <button type="button" onclick="openEditAssetModal(${a.id})" class="w-full text-left px-4 py-3.5 hover:bg-white/[0.025] active:bg-white/[0.04] flex items-center justify-between gap-3 transition">
+        <div class="flex items-center gap-3 min-w-0 flex-1">
+          <div class="w-10 h-10 rounded-[13px] bg-white/[0.04] border border-white/[0.08] flex items-center justify-center flex-shrink-0">
+            <span class="text-[10px] font-bold tracking-tight" style="color:${accent}">${shortTicker}</span>
           </div>
-          <button onclick="deleteAsset(${a.id})" class="p-1.5 rounded-lg bg-[#0D0F14] hover:bg-rose-500/15 text-[#717A8C] hover:text-rose-400 text-xs">✕</button>
+          <div class="min-w-0">
+            <span class="text-[13.5px] font-semibold text-white block truncate leading-tight">${a.name}</span>
+            <span class="text-[11px] text-[#858E9E] num block truncate mt-0.5">${a.quantity} quote · PMC ${formatEUR(a.buyPrice)}</span>
+          </div>
         </div>
-      </div>
+        <div class="text-right flex-shrink-0">
+          <span class="text-[14px] font-semibold text-white block num privacy-blur leading-tight">${formatEUR(val)}</span>
+          <span class="inline-block text-[11px] font-semibold num mt-0.5 ${pl >= 0 ? 'text-emerald-400' : 'text-rose-400'} privacy-blur">${plPct >= 0 ? '+' : ''}${plPct.toFixed(1)}%</span>
+        </div>
+      </button>
     `;
-  }).join('');
+  }).join('') + `</div>`;
 }
 
 function renderGoals() {
@@ -2499,7 +2665,7 @@ function renderGoals() {
   const totalTarget = state.goals.reduce((s, g) => s + (g.target || 0), 0);
   const totalMonthly = state.goals.reduce((s, g) => s + (g.monthly || 0), 0);
 
-  document.getElementById('goalsTotalSaved').innerText = formatEUR(totalSaved);
+  document.getElementById('goalsTotalSaved').innerHTML = formatEURStyled(totalSaved);
   document.getElementById('goalsTotalTarget').innerText = `su ${formatEUR(totalTarget)}`;
   document.getElementById('goalsMonthlyQuotaBadge').innerText = `Quota: ${totalMonthly.toFixed(0)} €/mese`;
 
@@ -2507,7 +2673,7 @@ function renderGoals() {
   if (!listEl) return;
 
   if (state.goals.length === 0) {
-    listEl.innerHTML = '<div class="surface-card rounded-2xl p-6 text-center text-xs text-[#717A8C]">Nessun obiettivo attivo. Creane uno per proteggere i tuoi risparmi.</div>';
+    listEl.innerHTML = '<div class="surface-card rounded-[20px] p-6 text-center text-xs text-[#858E9E]">Nessun obiettivo attivo. Creane uno per proteggere i tuoi risparmi.</div>';
     return;
   }
 
@@ -2517,28 +2683,30 @@ function renderGoals() {
     const monthsLeft = g.monthly > 0 ? Math.ceil(remaining / g.monthly) : null;
     const acc = getAccountById(g.accountId || state.accountRouting.savings);
     return `
-      <div class="surface-card rounded-2xl p-4 space-y-2.5">
-        <div class="flex items-start justify-between gap-2">
-          <div onclick="openEditGoalModal(${g.id})" class="flex items-center gap-2.5 cursor-pointer min-w-0">
-            <span class="w-10 h-10 rounded-xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center text-lg flex-shrink-0">${g.icon || '🎯'}</span>
+      <div class="surface-card rounded-[20px] p-4 space-y-3">
+        <div class="flex items-start justify-between gap-2.5">
+          <div onclick="openEditGoalModal(${g.id})" class="flex items-center gap-3 cursor-pointer min-w-0 flex-1">
+            <span class="w-10 h-10 rounded-[13px] bg-amber-400/10 border border-amber-400/20 flex items-center justify-center text-[18px] flex-shrink-0">${g.icon || '🎯'}</span>
             <div class="min-w-0">
-              <h4 class="text-xs font-semibold text-white truncate">${g.name}</h4>
-              <span class="text-[10px] text-[#717A8C] block truncate">Quota ${g.monthly} €/mese · ${acc.name}${monthsLeft !== null ? ` · ~${monthsLeft} mesi` : ''}</span>
+              <h4 class="text-[14px] font-semibold text-white truncate leading-tight">${g.name}</h4>
+              <span class="text-[11px] text-[#858E9E] block truncate mt-0.5">${g.monthly} €/mese · ${acc.name}${monthsLeft !== null ? ` · ~${monthsLeft} mesi` : ''}</span>
             </div>
           </div>
           <div class="flex items-center gap-1.5 flex-shrink-0">
-            <button onclick="depositToGoal(${g.id})" class="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/25 text-[10px] font-semibold transition">
-              + Versa ${g.monthly > 0 ? g.monthly + '€' : '50€'}
+            <button onclick="depositToGoal(${g.id})" class="h-8 px-3 rounded-full bg-emerald-500/12 hover:bg-emerald-500/22 text-emerald-400 border border-emerald-500/25 text-[11px] font-semibold transition active:scale-95">
+              + ${g.monthly > 0 ? g.monthly + '€' : '50€'}
             </button>
-            <button onclick="deleteGoal(${g.id})" class="p-1.5 rounded-lg bg-[#0D0F14] text-[#717A8C] hover:text-rose-400 text-xs">✕</button>
+            <button onclick="deleteGoal(${g.id})" aria-label="Elimina obiettivo" class="w-8 h-8 rounded-full text-[#737C8C] hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+            </button>
           </div>
         </div>
         <div>
-          <div class="flex justify-between text-[11px] mb-1">
-            <span class="font-semibold text-white num privacy-blur">${formatEUR(g.current)} <span class="text-[#717A8C] font-normal">/ ${formatEUR(g.target)}</span></span>
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="font-semibold text-white num privacy-blur">${formatEUR(g.current)} <span class="text-[#858E9E] font-normal">/ ${formatEUR(g.target)}</span></span>
             <span class="font-semibold text-amber-400 num">${pct}%</span>
           </div>
-          <div class="w-full bg-white/[0.06] h-1.5 rounded-full overflow-hidden">
+          <div class="w-full bg-white/[0.07] h-1.5 rounded-full overflow-hidden">
             <div class="h-full bg-amber-400 rounded-full transition-all duration-500" style="width:${pct}%"></div>
           </div>
         </div>
@@ -2560,7 +2728,7 @@ function renderRecurringList() {
   const sumExp = fixedExp.reduce((s, t) => s + t.amount, 0);
   const sumInc = fixedInc.reduce((s, t) => s + t.amount, 0);
 
-  document.getElementById('recurringTotalAmount').innerText = formatEUR(sumExp);
+  document.getElementById('recurringTotalAmount').innerHTML = formatEURStyled(sumExp);
   document.getElementById('recurringAnnualBadge').innerText = `${(sumExp * 12).toLocaleString('it-IT', { maximumFractionDigits: 0 })} €/anno`;
   document.getElementById('recurringFixedIncome').innerText = `+${formatEUR(sumInc)}`;
   document.getElementById('recurringFreeMargin').innerText = formatEUR(sumInc - sumExp, true);
@@ -2568,28 +2736,31 @@ function renderRecurringList() {
   const el = document.getElementById('recurringRulesList');
   if (!el) return;
   if (sourceList.length === 0) {
-    el.innerHTML = '<div class="surface-card rounded-2xl p-6 text-center text-xs text-[#717A8C]">Nessuna spesa fissa o abbonamento registrato.</div>';
+    el.innerHTML = '<div class="surface-card rounded-[20px] p-6 text-center text-xs text-[#858E9E]">Nessuna spesa fissa o abbonamento registrato.</div>';
     return;
   }
 
-  el.innerHTML = sourceList.map(tx => {
+  el.innerHTML = `<div class="surface-card rounded-[20px] divide-y divide-white/[0.06] overflow-hidden">` + sourceList.map(tx => {
     const metaCat = getCategoryMeta(tx.category, tx.type);
     const acc = getAccountById(tx.accountId);
     return `
-      <div onclick="openEditModal(${tx.id})" class="surface-card p-3 rounded-2xl flex items-center justify-between cursor-pointer hover:border-white/[0.15] transition">
+      <button type="button" onclick="openEditModal(${tx.id})" class="w-full text-left px-4 py-3.5 hover:bg-white/[0.025] active:bg-white/[0.04] flex items-center justify-between gap-3 transition">
         <div class="flex items-center gap-3 min-w-0">
-          <span class="w-9 h-9 rounded-xl bg-[#0D0F14] border border-white/[0.06] flex items-center justify-center text-base">${metaCat.icon}</span>
+          <span class="w-10 h-10 rounded-[13px] bg-white/[0.04] border border-white/[0.07] flex items-center justify-center text-[17px] flex-shrink-0">${metaCat.icon}</span>
           <div class="min-w-0">
-            <span class="text-xs font-semibold text-white block truncate">${tx.note}</span>
-            <span class="text-[10px] text-[#717A8C] block truncate">${tx.category} · ${acc.name} · ${(tx.amount * 12).toFixed(0)} €/anno</span>
+            <span class="text-[13.5px] font-semibold text-white block truncate leading-tight">${tx.note}</span>
+            <span class="text-[11.5px] text-[#858E9E] block truncate mt-0.5">${tx.category} · ${acc.name}</span>
           </div>
         </div>
-        <span class="text-xs font-bold num ${tx.type === 'income' ? 'text-emerald-400' : 'text-rose-400'} privacy-blur flex-shrink-0 ml-2">
-          ${tx.type === 'income' ? '+' : '-'}${formatEUR(tx.amount)}
-        </span>
-      </div>
+        <div class="text-right flex-shrink-0">
+          <span class="text-[14px] font-semibold num block leading-tight ${tx.type === 'income' ? 'text-emerald-400' : 'text-[#F5F7FA]'} privacy-blur">
+            ${tx.type === 'income' ? '+' : '-'}${formatEUR(tx.amount)}
+          </span>
+          <span class="text-[11px] text-[#858E9E] num privacy-blur block mt-0.5">${(tx.amount * 12).toLocaleString('it-IT', { maximumFractionDigits: 0 })} €/anno</span>
+        </div>
+      </button>
     `;
-  }).join('');
+  }).join('') + `</div>`;
 }
 
 document.addEventListener('DOMContentLoaded', () => {
