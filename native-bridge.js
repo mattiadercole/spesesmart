@@ -146,7 +146,7 @@ export const NativeBridge = {
 
   async signInWithApple() {
     if (!this.isNativeIOS()) {
-      throw new Error('Sign in with Apple è disponibile solo su dispositivi iOS.');
+      throw new Error('Sign in with Apple è disponibile solo nell\'app nativa iOS. Su Safari/Render puoi collegare subito la tua chiave Gemini AI nelle Impostazioni.');
     }
     const apiBase = this.getApiBaseUrl();
     if (!apiBase) {
@@ -188,7 +188,7 @@ export const NativeBridge = {
 
   async signInWithGoogle() {
     if (!this.isNative()) {
-      throw new Error('Google Sign-In nativo è attivo nell\'app mobile (su browser puoi usare il Backup Google Drive nelle Impostazioni).');
+      throw new Error('Google Sign-In nativo è attivo nell\'app mobile. Su Safari/Render puoi usare subito la tua chiave Gemini AI e il Backup Google Drive nelle Impostazioni.');
     }
 
     const SocialLogin = window.Capacitor?.Plugins?.SocialLogin;

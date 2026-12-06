@@ -758,6 +758,17 @@
           </button>
         </div>
 
+        <!-- AI Engine Status Bar (Web/Render & Mobile) -->
+        <div id="coachAiStatusBar" class="px-5 py-2.5 border-b border-white/[0.06] bg-[#0B0E14] flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="coachAiStatusDot" class="w-2 h-2 rounded-full bg-amber-400 flex-shrink-0"></span>
+            <span id="coachAiStatusText" class="text-[11px] text-[#B8C0CE] truncate">Motore Locale · Nessuna AI collegata</span>
+          </div>
+          <button type="button" id="coachConnectAiBtn" onclick="openAiSettingsFocus()" class="h-7 px-3 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold flex-shrink-0 transition">
+            Collega AI
+          </button>
+        </div>
+
         <!-- Conversation Thread -->
         <div id="aiChatThread" class="p-4 space-y-3 max-h-72 overflow-y-auto bg-[#090B0E]/70">
           <div class="flex items-start gap-2.5">
@@ -1687,15 +1698,15 @@
         </button>
       </div>
 
-      <!-- 0. Direct Gemini API Key (Beta Test Mode) -->
+      <!-- 0. Direct Gemini API Key (Web/Render & Android Beta) -->
       <div id="settingsGeminiKeyCard" class="p-4 rounded-2xl bg-[#090B0E] border border-white/[0.07] space-y-3">
         <div class="flex items-center justify-between">
-          <span class="text-[13px] font-semibold text-white">Gemini AI — Chiave API Personale (Test)</span>
+          <span class="text-[13px] font-semibold text-white">Gemini AI — Chiave API Personale</span>
           <span id="geminiKeyStatusBadge" class="text-[11px] text-[#9AA2B1] font-semibold">Non impostata</span>
         </div>
-        <p class="text-xs text-[#9AA2B1] leading-relaxed">Inserisci la tua chiave Gemini API (salvata solo sul telefono) per testare subito il Consulente AI e la Scansione Scontrini OCR.</p>
+        <p class="text-xs text-[#9AA2B1] leading-relaxed">Funziona subito sia su <strong class="text-white">iPhone / Web (Render)</strong> sia su <strong class="text-white">APK Android</strong>. Inserisci una chiave di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-emerald-400 underline">Google AI Studio</a> (salvata solo sul tuo dispositivo) per usare Consulente AI e OCR Scontrini.</p>
         <div class="flex gap-2">
-          <input id="geminiApiKeyInput" type="password" placeholder="AIzaSy..." autocomplete="off" class="ios-input flex-1 px-3 !text-xs !min-h-[40px] font-mono">
+          <input id="geminiApiKeyInput" type="password" placeholder="AIzaSy..." autocomplete="off" class="ios-input flex-1 px-3 !text-[14px] !min-h-[40px] font-mono">
           <button type="button" onclick="toggleGeminiKeyVisibility()" title="Mostra/Nascondi chiave" class="h-10 px-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] text-[#DCE1EA] text-xs font-medium">Mostra</button>
         </div>
         <div class="grid grid-cols-3 gap-2">
@@ -1703,6 +1714,7 @@
           <button type="button" onclick="testGeminiKeyFromSettings()" class="h-10 rounded-xl bg-white/[0.1] hover:bg-white/[0.16] text-white font-semibold text-xs transition">Testa</button>
           <button type="button" onclick="clearGeminiApiKey()" class="h-10 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-semibold text-xs transition">Rimuovi</button>
         </div>
+        <div id="geminiTestFeedback" class="hidden text-[11px] leading-relaxed p-2.5 rounded-xl border"></div>
       </div>
 
       <!-- 1. Google Drive Sync (Indipendente) -->
@@ -1815,9 +1827,11 @@
         </div>
         <p class="text-xs text-[#9AA2B1] leading-relaxed">URL del tuo backend Render (usato quando non è impostata una chiave Gemini personale).</p>
         <div class="flex gap-2">
-          <input id="renderApiUrlInput" type="url" placeholder="https://spesesmart-api.onrender.com" class="ios-input flex-1 px-3 !text-xs !min-h-[40px]">
-          <button onclick="saveRenderApiUrl()" class="h-10 px-4 rounded-xl bg-white/[0.09] hover:bg-white/[0.15] text-white text-xs font-semibold">Salva</button>
+          <input id="renderApiUrlInput" type="url" placeholder="https://spesesmart-api.onrender.com" class="ios-input flex-1 px-3 !text-[14px] !min-h-[40px]">
+          <button type="button" onclick="saveRenderApiUrl()" class="h-10 px-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#05120C] text-xs font-semibold">Salva</button>
+          <button type="button" onclick="testRenderServerFromSettings()" class="h-10 px-3.5 rounded-xl bg-white/[0.09] hover:bg-white/[0.15] text-white text-xs font-semibold">Testa</button>
         </div>
+        <div id="renderServerFeedback" class="hidden text-[11px] leading-relaxed p-2.5 rounded-xl border"></div>
       </div>
 
       <!-- 4. Quick Management Links -->
@@ -1828,10 +1842,12 @@
         <button onclick="closeSettingsModal(); openPremiumModal();" class="h-11 rounded-2xl bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 border border-amber-400/25 font-semibold text-xs transition">Piano Pro</button>
       </div>
 
-      <div class="flex items-center justify-center gap-4 pt-1 text-[11px] text-[#858E9E]">
+      <div class="flex items-center justify-center gap-3 pt-1 text-[11px] text-[#858E9E]">
         <a href="privacy.html" target="_blank" class="hover:text-white underline">Privacy Policy</a>
         <span>·</span>
         <a href="terms.html" target="_blank" class="hover:text-white underline">Termini di Servizio</a>
+        <span>·</span>
+        <span>v3.1.1</span>
       </div>
     </div>
   </div>
@@ -1865,6 +1881,13 @@
         <div id="androidGoogleClientNote" class="android-only hidden p-3 rounded-xl bg-[#090B0E] border border-white/[0.07] text-[11px] text-[#9AA2B1] leading-relaxed">
           Per l'accesso con Google su questa beta APK serve il tuo <strong class="text-white">Google Web Client ID</strong>.
           <button type="button" onclick="closeAccountModal(); openSettingsModal();" class="text-emerald-400 font-semibold underline ml-1">Configura in Impostazioni</button>
+        </div>
+
+        <div id="webAiHintBox" class="hidden p-3 rounded-xl bg-[#090B0E] border border-emerald-500/25 text-[11px] text-[#B8C0CE] leading-relaxed space-y-2">
+          <p>Su <strong class="text-white">Safari / Render (iPhone o Web)</strong> non serve accedere con Apple o Google per attivare l'AI: collega subito la tua chiave personale Gemini AI nelle Impostazioni.</p>
+          <button type="button" onclick="closeAccountModal(); openAiSettingsFocus();" class="w-full h-9 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-xs transition">
+            Collega Chiave Gemini AI
+          </button>
         </div>
 
         <button onclick="closeAccountModal()" class="w-full py-2.5 text-xs font-medium text-[#9AA2B1] hover:text-white transition">
@@ -1979,7 +2002,8 @@
       scanReceiptImage,
       getDirectGeminiApiKey,
       setDirectGeminiApiKey,
-      testDirectGeminiApiKey
+      testDirectGeminiApiKey,
+      testRenderServerHealth
     } from './ai-planner.js';
 
     window.GoogleDriveService = GoogleDriveService;
@@ -1992,7 +2016,8 @@
       scanReceiptImage,
       getDirectGeminiApiKey,
       setDirectGeminiApiKey,
-      testDirectGeminiApiKey
+      testDirectGeminiApiKey,
+      testRenderServerHealth
     };
 
     if ('serviceWorker' in navigator && !NativeBridge.isNative()) {

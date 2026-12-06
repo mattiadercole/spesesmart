@@ -175,13 +175,13 @@ if (fs.existsSync(ROOT_BUILD_GRADLE_PATH)) {
   }
 }
 
-// 4d. Set versionCode 310 & versionName "3.1.0-beta" in android/app/build.gradle
+// 4d. Set versionCode 311 & versionName "3.1.1-beta" in android/app/build.gradle
 if (fs.existsSync(APP_BUILD_GRADLE_PATH)) {
   let appGradle = fs.readFileSync(APP_BUILD_GRADLE_PATH, 'utf8');
-  appGradle = appGradle.replace(/versionCode\s+\d+/, 'versionCode 310');
-  appGradle = appGradle.replace(/versionName\s+"[^"]+"/, 'versionName "3.1.0-beta"');
+  appGradle = appGradle.replace(/versionCode\s+\d+/, 'versionCode 311');
+  appGradle = appGradle.replace(/versionName\s+"[^"]+"/, 'versionName "3.1.1-beta"');
   fs.writeFileSync(APP_BUILD_GRADLE_PATH, appGradle, 'utf8');
-  console.log('✅ Set versionCode=310 & versionName="3.1.0-beta" in android/app/build.gradle.');
+  console.log('✅ Set versionCode=311 & versionName="3.1.1-beta" in android/app/build.gradle.');
 }
 
 // 5. Apply Obsidian dark system bars theme
