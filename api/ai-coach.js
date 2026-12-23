@@ -62,6 +62,13 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
+  if (process.env.PHASE1_CLOUD_AI_ENABLED !== 'true') {
+    return res.status(503).json({
+      error: 'PHASE1_CLOUD_AI_PAUSED',
+      message: 'AI cloud in pausa durante la Fase 1 gratuita. Usa il motore locale o la lista d\'attesa SpeseSmart PRO.'
+    });
+  }
+
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return res.status(503).json({
@@ -83,7 +90,7 @@ export default async function handler(req, res) {
     const { action, question, summary, imageBase64, mimeType, categories } = req.body || {};
 
     // ======================================================
-    // ACTION 1: AI FINANCIAL COACH CHAT (solo dati anonimi)
+    // ACTION 1: COACH DI BUDGET AI CHAT (solo dati anonimi)
     // ======================================================
     if (action === 'chat') {
       if (!question || typeof question !== 'string' || question.length > 500) {
@@ -91,7 +98,8 @@ export default async function handler(req, res) {
       }
 
       const prompt = [
-        'Sei SpeseSmart AI Coach, un consulente finanziario personale amichevole, concreto e diretto.',
+        'Sei il Coach di Budget AI di SpeseSmart: amichevole, concreto e diretto.',
+        'Non raccomandare mai specifici strumenti finanziari, azioni, ETF, fondi, crypto, ticker o codici ISIN. Limitati ad analisi delle spese, budgeting ed educazione finanziaria generica.',
         'Rispondi in italiano in massimo 4-5 righe, dando consigli pratici basati sui numeri.',
         'Non inventare dati che non sono presenti nel riepilogo.',
         `Riepilogo anonimo dell'utente: ${JSON.stringify(summary || {})}`,

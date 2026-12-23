@@ -10,12 +10,28 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: PHASE1_CLOUD_AI_ENABLED
+        value: "false"
       - key: APPLE_BUNDLE_ID
         value: com.mattiadercole.spesesmart
       - key: FREE_DAILY_AI_LIMIT
         value: "5"
       - key: PRO_DAILY_AI_LIMIT
+        value: "40"
+      - key: LIFETIME_DAILY_AI_LIMIT
+        value: "20"
+      - key: FREE_MONTHLY_CHAT_LIMIT
+        value: "30"
+      - key: FREE_MONTHLY_OCR_LIMIT
+        value: "5"
+      - key: PRO_MONTHLY_CHAT_LIMIT
+        value: "300"
+      - key: PRO_MONTHLY_OCR_LIMIT
         value: "60"
+      - key: LIFETIME_MONTHLY_CHAT_LIMIT
+        value: "120"
+      - key: LIFETIME_MONTHLY_OCR_LIMIT
+        value: "20"
       - key: ALLOW_GUEST_AI
         value: "false"
       - key: GEMINI_API_KEY
@@ -25,4 +41,6 @@ services:
       - key: GOOGLE_CLIENT_IDS
         sync: false
       - key: REVENUECAT_WEBHOOK_SECRET
+        sync: false
+      - key: ADMIN_TELEMETRY_TOKEN
         sync: false

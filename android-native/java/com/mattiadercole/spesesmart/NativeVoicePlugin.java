@@ -61,7 +61,7 @@ public class NativeVoicePlugin extends Plugin {
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
-            intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Parla con il Consulente SpeseSmart");
+            intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Parla con il Coach di Budget AI");
             startActivityForResult(call, intent, "onSpeechResult");
         } catch (Exception e) {
             call.reject("Riconoscimento vocale non disponibile su questo dispositivo.");

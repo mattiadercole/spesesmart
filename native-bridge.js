@@ -2,6 +2,9 @@
 // Zero hardcoded backend AI keys here.
 
 const CONFIG = {
+  // Phase 1 (Free Validation): payments & cloud AI are paused by default.
+  PHASE1_FREE_MODE: true,
+  PHASE1_CLOUD_AI_ENABLED: false,
   // Replaced automatically during CI build, or set in Settings inside the app:
   RENDER_API_URL: '__RENDER_API_URL__'.startsWith('__') ? '' : '__RENDER_API_URL__',
   GOOGLE_IOS_CLIENT_ID: '__GOOGLE_IOS_CLIENT_ID__'.startsWith('__') ? '' : '__GOOGLE_IOS_CLIENT_ID__',
@@ -67,6 +70,14 @@ export const NativeBridge = {
     return this.isNative() && this.getPlatform() === 'android';
   },
 
+  isPhase1FreeMode() {
+    return Boolean(CONFIG.PHASE1_FREE_MODE);
+  },
+
+  isCloudAiEnabled() {
+    return Boolean(CONFIG.PHASE1_CLOUD_AI_ENABLED);
+  },
+
   getApiBaseUrl() {
     const customUrl = localStorage.getItem('spesesmart_render_api_url') || CONFIG.RENDER_API_URL;
     return customUrl ? customUrl.replace(/\/$/, '') : '';
@@ -116,7 +127,7 @@ export const NativeBridge = {
       return;
     }
 
-    // iOS initialization: Apple + Google + RevenueCat StoreKit
+    // iOS initialization: Apple + Google (+ RevenueCat StoreKit only after Phase 1)
     try {
       const SocialLogin = window.Capacitor?.Plugins?.SocialLogin;
       if (SocialLogin && CONFIG.GOOGLE_IOS_CLIENT_ID) {
@@ -127,6 +138,11 @@ export const NativeBridge = {
       }
     } catch (err) {
       console.warn('SocialLogin iOS init warning:', err);
+    }
+
+    if (CONFIG.PHASE1_FREE_MODE) {
+      console.info('SpeseSmart Phase 1 Free Mode active: RevenueCat StoreKit disabled.');
+      return;
     }
 
     try {
@@ -259,7 +275,8 @@ export const NativeBridge = {
       name: profile.name || claims.name || 'Utente Google',
       email: profile.email || claims.email || '',
       imageUrl: profile.imageUrl || claims.picture || '',
-      isPro: true
+      planTier: 'free',
+      isPro: false
     };
     const sessionData = { token: '', idToken: idToken || '', user };
     saveSession(sessionData);
@@ -275,7 +292,7 @@ export const NativeBridge = {
       } catch (_) {}
       return;
     }
-    if (this.isNativeIOS()) {
+    if (this.isNativeIOS() && !CONFIG.PHASE1_FREE_MODE) {
       try {
         const Purchases = window.Capacitor?.Plugins?.Purchases;
         if (Purchases) await Purchases.logOut();
@@ -300,7 +317,7 @@ export const NativeBridge = {
   },
 
   async linkRevenueCatUser(userId) {
-    if (!this.isNativeIOS() || !userId) return;
+    if (CONFIG.PHASE1_FREE_MODE || !this.isNativeIOS() || !userId) return;
     try {
       const Purchases = window.Capacitor?.Plugins?.Purchases;
       if (Purchases) {
@@ -313,7 +330,7 @@ export const NativeBridge = {
   },
 
   async syncProEntitlementFromStore() {
-    if (!this.isNativeIOS()) return null;
+    if (CONFIG.PHASE1_FREE_MODE || !this.isNativeIOS()) return null;
     try {
       const Purchases = window.Capacitor?.Plugins?.Purchases;
       if (!Purchases) return null;
@@ -325,6 +342,9 @@ export const NativeBridge = {
   },
 
   async purchasePlan(planKey) {
+    if (CONFIG.PHASE1_FREE_MODE) {
+      throw new Error('In questa Fase 1 gratuita non sono attivi pagamenti. Puoi iscriverti alla lista d\'attesa SpeseSmart PRO senza alcun addebito.');
+    }
     if (this.isNativeAndroid()) {
       throw new Error('In questa APK beta Android puoi passare liberamente tra Free e Pro usando il selettore qui sotto.');
     }
@@ -408,6 +428,9 @@ export const NativeBridge = {
   },
 
   async restorePurchases() {
+    if (CONFIG.PHASE1_FREE_MODE) {
+      throw new Error('Nessun abbonamento attivo: in questa Fase 1 gratuita tutti i pagamenti sono disattivati.');
+    }
     if (this.isNativeAndroid()) {
       throw new Error('In questa APK beta Android puoi testare Pro dal selettore qui sotto.');
     }

@@ -482,46 +482,19 @@ function getAiEndpointAndHeaders() {
 }
 
 export async function scanReceiptImage(imageBase64, mimeType, fileName, categories) {
+  const cloudAiEnabled = Boolean(window.NativeBridge?.isCloudAiEnabled && window.NativeBridge.isCloudAiEnabled());
+  if (!cloudAiEnabled) {
+    const err = new Error('La scansione OCR Smart (Cloud AI) è in pausa nella Fase 1 gratuita: nessuna immagine viene inviata a server esterni. Iscriviti alla lista d\'attesa SpeseSmart PRO o prova gli esempi locali.');
+    err.code = 'PHASE1_CLOUD_AI_PAUSED';
+    throw err;
+  }
+
   const catNames = (categories?.expense || []).map(c => c.name);
   const allowedCats = catNames.length > 0
     ? catNames.join(', ')
     : 'Cibo & Spesa, Ristoranti & Bar, Casa & Utenze, Trasporti, Svago & Hobby, Salute & Cura, Shopping, Altro';
 
-  // Priority 1: Direct user Gemini API Key (Web/Render & Android beta test mode)
-  const directKey = getDirectGeminiApiKey();
-  if (directKey && imageBase64) {
-    const ocrPrompt = `Analizza questa immagine di uno scontrino o ricevuta fiscale.
-Estrai esclusivamente un oggetto JSON valido con questa struttura esatta (senza markdown o testo extra):
-{
-  "merchant": "Nome del negozio o esercente (breve)",
-  "amount": 12.50,
-  "date": "YYYY-MM-DD",
-  "category": "Una delle seguenti categorie: ${allowedCats}"
-}
-Se la data non è leggibile usa la data odierna. L'importo deve essere un numero decimale con il punto.`;
-
-    const { data, model } = await callGeminiDirect(directKey, {
-      contents: [{
-        parts: [
-          { text: ocrPrompt },
-          { inlineData: { mimeType: mimeType || 'image/jpeg', data: imageBase64 } }
-        ]
-      }],
-      generationConfig: { temperature: 0.1, maxOutputTokens: 1024, responseMimeType: 'application/json' }
-    });
-
-    const rawJson = extractGeminiText(data) || '{}';
-    const parsed = JSON.parse(rawJson.replace(/```json|```/g, '').trim());
-    return {
-      merchant: parsed.merchant || 'Scontrino Scansionato',
-      amount: parseFloat(parsed.amount) || 0,
-      date: parsed.date || new Date().toISOString().split('T')[0],
-      category: parsed.category || 'Altro',
-      source: `Gemini Vision (${model})`
-    };
-  }
-
-  // Priority 2: Render Backend Proxy
+  // Render Backend Proxy (no BYOK flow in primary UX)
   const { url, headers } = getAiEndpointAndHeaders();
   try {
     const res = await fetch(url, {
@@ -537,16 +510,18 @@ Se la data non è leggibile usa la data odierna. L'importo deve essere un numero
     if (res.ok) {
       const data = await res.json();
       if (data && data.amount > 0) return data;
-    } else if (res.status === 401 || res.status === 429) {
+    } else if (res.status === 401 || res.status === 429 || res.status === 503) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || (res.status === 401 ? 'Accedi con Google o inserisci una chiave Gemini in Impostazioni.' : 'Limite giornaliero AI raggiunto.'));
+      const e = new Error(err.message || (res.status === 401 ? 'Accedi per utilizzare OCR Smart.' : 'OCR Smart non disponibile al momento.'));
+      if (err.error) e.code = err.error;
+      throw e;
     }
   } catch (err) {
-    if (err.message && (err.message.includes('Accedi') || err.message.includes('Limite') || err.message.includes('Gemini'))) throw err;
+    if (err.code || (err.message && (err.message.includes('Accedi') || err.message.includes('Limite') || err.message.includes('OCR Smart')))) throw err;
     console.info('Proxy OCR non raggiungibile (uso simulazione locale):', err.message);
   }
 
-  // Priority 3: Local OCR fallback
+  // Local OCR fallback (dev only when cloud proxy offline)
   const cleanName = (fileName || '').replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ').trim();
   return {
     merchant: cleanName.length > 3 ? `Scontrino ${cleanName}` : 'Scontrino Scansionato',
@@ -577,61 +552,37 @@ export async function answerFinancialQuestion(question, state, monthTxs = null, 
     valore_portafoglio: (state.investments || []).reduce((s, a) => s + a.quantity * a.currentPrice, 0)
   };
 
-  // Priority 1: Direct user Gemini API Key (Web/Render & Android beta test mode)
-  const directKey = getDirectGeminiApiKey();
-  if (directKey) {
+  // Phase 1 (Free Validation): keep zero-cost deterministic local engine active.
+  // Cloud AI proxy is called only when explicitly enabled (dev/Phase 2).
+  const cloudAiEnabled = Boolean(window.NativeBridge?.isCloudAiEnabled && window.NativeBridge.isCloudAiEnabled());
+  if (cloudAiEnabled) {
+    const { url, headers } = getAiEndpointAndHeaders();
     try {
-      const prompt = [
-        'Sei il Consulente Finanziario di SpeseSmart: concreto, chiaro, empatico e diretto.',
-        'Rispondi in italiano in massimo 4-5 righe, dando consigli pratici basati esclusivamente sui numeri forniti.',
-        'Non inventare dati non presenti nel riepilogo.',
-        `Riepilogo anonimo utente: ${JSON.stringify(anonymizedSummary)}`,
-        `Domanda utente: "${question}"`
-      ].join('\n');
-
-      const { data, model } = await callGeminiDirect(directKey, {
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.45, maxOutputTokens: 1024 }
+      const res = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          action: 'chat',
+          question,
+          summary: anonymizedSummary
+        })
       });
-      const text = extractGeminiText(data);
-      if (text) {
-        return { text, source: `Gemini API Personale (${model})` };
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.text) return { text: data.text, source: data.source || 'SpeseSmart Cloud AI' };
+      } else if (res.status === 401 || res.status === 429 || res.status === 503) {
+        const err = await res.json().catch(() => ({}));
+        return {
+          text: err.message || (res.status === 401 ? 'Accedi per utilizzare il Coach di Budget AI cloud.' : 'Limite richieste AI raggiunto o AI cloud in pausa.'),
+          source: 'SpeseSmart Cloud AI'
+        };
       }
     } catch (err) {
-      return {
-        text: err.message || 'Errore nella chiamata alla tua chiave Gemini API.',
-        source: 'Gemini API Personale (Errore)'
-      };
+      console.info('Proxy AI offline/statico, uso motore locale:', err.message);
     }
   }
 
-  // Priority 2: Render Backend Proxy
-  const { url, headers } = getAiEndpointAndHeaders();
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        action: 'chat',
-        question,
-        summary: anonymizedSummary
-      })
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (data?.text) return { text: data.text, source: data.source || 'SpeseSmart Cloud AI' };
-    } else if (res.status === 401 || res.status === 429) {
-      const err = await res.json().catch(() => ({}));
-      return {
-        text: err.message || (res.status === 401 ? 'Accedi con Google o inserisci la tua chiave Gemini API nelle Impostazioni per usare il Consulente AI.' : 'Hai raggiunto il limite giornaliero di richieste AI.'),
-        source: 'SpeseSmart Cloud AI'
-      };
-    }
-  } catch (err) {
-    console.info('Proxy AI offline/statico, uso motore locale:', err.message);
-  }
-
-  // Instant local engine fallback
+  // Instant local deterministic engine (cost €0, 100% on-device)
   const q = question.toLowerCase();
   const amountMatch = q.match(/(\d+(?:[.,]\d+)?)/);
 
@@ -640,18 +591,18 @@ export async function answerFinancialQuestion(question, state, monthTxs = null, 
     const afterPurchase = metrics.netSavings - targetAmt;
     if (afterPurchase >= metrics.totalIncome * 0.15) {
       return {
-        text: `Sì, puoi permetterti ${targetAmt.toFixed(0)} €. Dopo l'acquisto ti resterebbero ancora ${afterPurchase.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € di margine mensile, mantenendo un buon livello di risparmio.`,
-        source: 'Motore Analitico Locale'
+        text: `Sì, in base al bilancio del mese hai margine per ${targetAmt.toFixed(0)} €. Dopo la spesa resterebbero ${afterPurchase.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € di risparmio mensile.`,
+        source: 'Coach di Budget · Motore Locale'
       };
     } else if (afterPurchase > 0) {
       return {
-        text: `Puoi coprire ${targetAmt.toFixed(0)} €, ma il margine residuo scenderebbe a ${afterPurchase.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € (sotto la soglia prudenziale del 15%). Valuta di rimandarlo o creare un obiettivo dedicato.`,
-        source: 'Motore Analitico Locale'
+        text: `Puoi coprire ${targetAmt.toFixed(0)} €, ma il margine residuo scenderebbe a ${afterPurchase.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € (sotto la soglia prudenziale del 15%). Valuta se rimandarlo o creare un obiettivo dedicato.`,
+        source: 'Coach di Budget · Motore Locale'
       };
     } else {
       return {
-        text: `Sconsigliato in questo mese: una spesa di ${targetAmt.toFixed(0)} € porterebbe il bilancio mensile in negativo di ${Math.abs(afterPurchase).toLocaleString('it-IT', { minimumFractionDigits: 2 })} €. Ti conviene accantonare la somma gradualmente nella sezione Obiettivi.`,
-        source: 'Motore Analitico Locale'
+        text: `Attenzione: una spesa di ${targetAmt.toFixed(0)} € porterebbe il bilancio mensile in negativo di ${Math.abs(afterPurchase).toLocaleString('it-IT', { minimumFractionDigits: 2 })} €. Puoi valutare di accantonarla gradualmente nella sezione Obiettivi.`,
+        source: 'Coach di Budget · Motore Locale'
       };
     }
   }
@@ -660,29 +611,29 @@ export async function answerFinancialQuestion(question, state, monthTxs = null, 
     const goalCut = amountMatch ? parseFloat(amountMatch[1].replace(',', '.')) : 150;
     const topCat = wrapped.topCategory;
     return {
-      text: `Per recuperare ${goalCut.toFixed(0)} €/mese, parti dalla tua voce principale "${topCat}" (${wrapped.topCategoryAmount.toFixed(0)} €) e verifica le spese fisse (${metrics.recurringExpense.toFixed(0)} €/mese). Ridurre di ${(goalCut / 30).toFixed(1)} € al giorno le spese variabili ti fa centrare il risultato senza stravolgere le abitudini.`,
-      source: 'Motore Analitico Locale'
+      text: `Per recuperare ${goalCut.toFixed(0)} €/mese, osserva la voce principale "${topCat}" (${wrapped.topCategoryAmount.toFixed(0)} €) e verifica le spese fisse (${metrics.recurringExpense.toFixed(0)} €/mese). Ridurre di ${(goalCut / 30).toFixed(1)} € al giorno le spese variabili aiuta a raggiungere il target.`,
+      source: 'Coach di Budget · Motore Locale'
     };
   }
 
   if (q.includes('abbonament') || q.includes('fiss')) {
     return {
-      text: `Le spese fisse e gli abbonamenti ammontano a ${metrics.recurringExpense.toLocaleString('it-IT', { minimumFractionDigits: 2 })} €/mese (${(metrics.recurringExpense * 12).toLocaleString('it-IT', { maximumFractionDigits: 0 })} €/anno), pari al ${metrics.recurringRatio.toFixed(1)}% delle entrate. L'obiettivo ideale è restare sotto il 50%.`,
-      source: 'Motore Analitico Locale'
+      text: `Le spese fisse e gli abbonamenti ammontano a ${metrics.recurringExpense.toLocaleString('it-IT', { minimumFractionDigits: 2 })} €/mese (${(metrics.recurringExpense * 12).toLocaleString('it-IT', { maximumFractionDigits: 0 })} €/anno), pari al ${metrics.recurringRatio.toFixed(1)}% delle entrate. Un riferimento educativo comune è restare sotto il 50%.`,
+      source: 'Coach di Budget · Motore Locale'
     };
   }
 
   if (q.includes('pac') || q.includes('invest') || q.includes('allocar')) {
     const autoPac = (state.autoInvestments || []).filter(p => p.active).reduce((s, p) => s + (p.amount || 0), 0);
     return {
-      text: `Con un risparmio netto di ${metrics.netSavings.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € e ${autoPac.toFixed(0)} €/mese già impostati in PAC automatici, puoi destinare in sicurezza fino al 50-60% del surplus libero agli investimenti di lungo periodo, tenendo il resto sul conto risparmi.`,
-      source: 'Motore Analitico Locale'
+      text: `Nel mese il risparmio netto è di ${metrics.netSavings.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € e risultano ${autoPac.toFixed(0)} €/mese impostati in accantonamenti automatici. Questa è solo una panoramica numerica educativa e non costituisce raccomandazione di investimento.`,
+      source: 'Coach di Budget · Motore Locale'
     };
   }
 
   return {
     text: `Il tuo Healthy Budget Score è ${analysis.score}/100 (${analysis.grade}). Nel mese selezionato il risparmio netto è di ${metrics.netSavings.toLocaleString('it-IT', { minimumFractionDigits: 2 })} € (${metrics.savingsRate.toFixed(1)}%), con una media di ${metrics.avgDailySpend.toFixed(2)} €/giorno. La categoria più rilevante è "${wrapped.topCategory}".`,
-    source: 'Motore Analitico Locale'
+    source: 'Coach di Budget · Motore Locale'
   };
 }
 

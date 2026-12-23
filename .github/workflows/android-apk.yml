@@ -11,6 +11,8 @@ on:
       - 'ai-planner.js'
       - 'google-drive.js'
       - 'native-bridge.js'
+      - 'manifest.json'
+      - 'sw.js'
       - 'package.json'
       - 'capacitor.config.json'
       - 'android-native/**'
