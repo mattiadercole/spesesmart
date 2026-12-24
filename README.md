@@ -76,18 +76,18 @@ L'icona di SpeseSmart apparirà sulla schermata principale dell'iPhone e si apri
 
 ---
 
-## 🧠 5. Attivare l'AI Cloud & Scansione Scontrini Reale (Zero-Config per gli utenti)
+## 🧠 5. Coach di Budget AI & Roadmap Tecnica (Fase 1 → Fase 2)
 
-Gli utenti finali **non devono mai inserire alcuna chiave API**. L'app usa il proxy serverless sicuro in `api/ai-coach.js` (stateless, 100% privacy-first, con rate-limiting integrato).
+Gli utenti finali **non devono mai inserire alcuna chiave API** (nessun flusso BYOK).
 
-Per attivarlo gratuitamente in 1 minuto su **Vercel**:
-1. Vai su [vercel.com/new](https://vercel.com/new) e importa il repository GitHub `mattiadercole/spesesmart`.
-2. Nella sezione **Environment Variables**, aggiungi:
-   - **Name:** `GEMINI_API_KEY`
-   - **Value:** la tua chiave API ottenuta da [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
-3. Clicca su **Deploy**.
+### Stato attuale — Fase 1 (Validazione Gratuita)
+- **Motore locale deterministico attivo (costo 0 €):** insight numerici, riepiloghi mensili, Safe-to-Spend e risposte del **Coach di Budget AI** girano 100% in locale sul dispositivo.
+- **AI Cloud & OCR Smart in pausa (`PHASE1_CLOUD_AI_ENABLED=false`):** nessuna chiamata Gemini cloud in produzione pubblica (evita costi imprevisti e uso del Free Tier non adatto al GDPR).
+- **Pagamenti disattivati (`PHASE1_FREE_MODE=true`):** RevenueCat resta spento in Fase 1; disponibile il flusso **SpeseSmart PRO — Lista d'attesa** senza incasso né raccolta email obbligatoria.
+- **Compliance AI:** dicitura uniforme *Coach di Budget AI*, divieto di raccomandazioni su strumenti finanziari (ISIN/ticker/ETF/azioni/crypto) nei prompt e avviso **AI Act Art. 50** visibile in interfaccia.
 
-Da quel momento:
-- L'**AI Budget Coach** e la **Scansione Scontrini OCR (Gemini Vision)** funzioneranno automaticamente per tutti i tuoi utenti senza alcuna configurazione.
-- Se l'app viene aperta offline o su un hosting statico (es. GitHub Pages), passa automaticamente al motore AI locale integrato.
-
+### Roadmap obbligatoria pre-Fase 2 (A pagamento)
+1. **Migrazione persistenza backend (`server/index.js`):** sostituire le `Map` in memoria di `storageAdapter` con **Render PostgreSQL o Redis** prima dell'apertura dei piani a pagamento (per preservare profili, quote mensili, telemetria costi e richieste di eliminazione account).
+2. **Gemini API Pay-as-you-go** (esclusione dati dal training Google) + `PHASE1_CLOUD_AI_ENABLED=true` solo dopo test su staging.
+3. **Quote Fair Use per piano (`env var`):** `free` (`30` chat / `5` OCR mese, `5`/giorno), `pro` (`300` chat / `60` OCR mese, `40`/giorno), `lifetime` (`120` chat / `20` OCR mese, `20`/giorno) — da ricalibrare con la telemetria reale di `GET /api/admin/telemetry`.
+4. **Hardening pre-store:** `REVENUECAT_WEBHOOK_SECRET`, `GOOGLE_CLIENT_IDS`, `JWT_SECRET` obbligatori in produzione, `webContentsDebuggingEnabled: false` per AAB release Android e split `native-bridge.js` → `platform-ios.js` / `platform-android.js`.

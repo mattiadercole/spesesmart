@@ -19,8 +19,8 @@ let plist = fs.readFileSync(PLIST_PATH, 'utf8');
 const entries = [
   ['NSCameraUsageDescription', 'SpeseSmart usa la fotocamera per scansionare gli scontrini e registrare automaticamente le spese.'],
   ['NSPhotoLibraryUsageDescription', 'SpeseSmart accede alla libreria foto per importare scontrini salvati in galleria.'],
-  ['NSMicrophoneUsageDescription', 'SpeseSmart usa il microfono per permetterti di parlare vocalmente con il Consulente Finanziario.'],
-  ['NSSpeechRecognitionUsageDescription', 'SpeseSmart usa il riconoscimento vocale per trascrivere le tue domande al Consulente Finanziario.'],
+  ['NSMicrophoneUsageDescription', 'SpeseSmart usa il microfono per permetterti di parlare vocalmente con il Coach di Budget AI.'],
+  ['NSSpeechRecognitionUsageDescription', 'SpeseSmart usa il riconoscimento vocale per trascrivere le tue domande al Coach di Budget AI.'],
   ['ITSAppUsesNonExemptEncryption', false]
 ];
 

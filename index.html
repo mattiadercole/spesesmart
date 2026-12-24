@@ -410,7 +410,7 @@
           <div class="flex items-center gap-2">
             <h1 class="text-[16px] font-semibold tracking-[-0.02em] text-white leading-none">SpeseSmart</h1>
             <button onclick="openPremiumModal()" id="planBadgeBtn" class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-[0.06em] bg-amber-400/15 text-amber-300 border border-amber-400/25 hover:bg-amber-400/25 transition">
-              PRO
+              BETA
             </button>
           </div>
           <button onclick="openSettingsModal()" class="text-[11px] text-[#9AA2B1] hover:text-white transition flex items-center gap-1.5 mt-1 truncate">
@@ -635,7 +635,7 @@
     </div>
 
     <!-- ========================================================== -->
-    <!-- TAB 2: ANALISI & CONSULENTE                                -->
+    <!-- TAB 2: ANALISI & COACH DI BUDGET AI                       -->
     <!-- ========================================================== -->
     <div id="tabContentAnalytics" class="space-y-5 hidden tab-animate">
 
@@ -745,8 +745,8 @@
               <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z"/></svg>
             </div>
             <div class="min-w-0">
-              <h3 class="text-[14px] font-semibold text-white leading-tight">Consulente Finanziario</h3>
-              <p class="text-[11px] text-[#858E9E] truncate mt-0.5">Analisi testuale e vocale sui tuoi dati anonimi</p>
+              <h3 class="text-[14px] font-semibold text-white leading-tight">Coach di Budget AI</h3>
+              <p class="text-[11px] text-[#858E9E] truncate mt-0.5">Analisi testuale e vocale in locale sui tuoi dati</p>
             </div>
           </div>
 
@@ -758,15 +758,20 @@
           </button>
         </div>
 
-        <!-- AI Engine Status Bar (Web/Render & Mobile) -->
+        <!-- Engine Status Bar (Phase 1: zero-cost local engine) -->
         <div id="coachAiStatusBar" class="px-5 py-2.5 border-b border-white/[0.06] bg-[#0B0E14] flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
-            <span id="coachAiStatusDot" class="w-2 h-2 rounded-full bg-amber-400 flex-shrink-0"></span>
-            <span id="coachAiStatusText" class="text-[11px] text-[#B8C0CE] truncate">Motore Locale · Nessuna AI collegata</span>
+            <span id="coachAiStatusDot" class="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0"></span>
+            <span id="coachAiStatusText" class="text-[11px] text-[#B8C0CE] truncate">Motore Locale · Gratis & Privacy 100%</span>
           </div>
-          <button type="button" id="coachConnectAiBtn" onclick="openAiSettingsFocus()" class="h-7 px-3 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold flex-shrink-0 transition">
-            Collega AI
+          <button type="button" id="coachConnectAiBtn" onclick="openPremiumModal()" class="h-7 px-3 rounded-full bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/30 text-amber-300 text-[11px] font-semibold flex-shrink-0 transition">
+            PRO in arrivo
           </button>
+        </div>
+
+        <!-- AI Act (Reg. UE 2024/1689, Art. 50) Mandatory Transparency Notice -->
+        <div class="px-5 py-2 border-b border-white/[0.06] bg-[#0D1016] text-[10px] text-[#9AA2B1] leading-snug">
+          <strong class="text-[#DCE1EA]">Avviso AI Act (Art. 50):</strong> interagisci con un assistente automatizzato/AI. Contenuti solo informativi ed educativi: non costituiscono consulenza finanziaria, fiscale o di investimento.
         </div>
 
         <!-- Conversation Thread -->
@@ -811,8 +816,8 @@
 
         <!-- Composer Bar (44px touch targets) -->
         <div class="p-4 pt-1.5 flex items-center gap-2">
-          <input id="aiChatInput" type="text" placeholder="Chiedi al tuo consulente..." onkeydown="if(event.key==='Enter') submitAiChat()" class="ios-input flex-1 px-3.5 text-[14px]">
-          <button id="voiceMicBtn" onclick="toggleVoiceRecognition()" aria-label="Parla con il Consulente" title="Parla con il Consulente" class="w-11 h-11 rounded-full bg-[#171A21] hover:bg-[#20242E] text-[#DCE1EA] hover:text-white border border-white/[0.09] flex items-center justify-center transition flex-shrink-0 active:scale-95">
+          <input id="aiChatInput" type="text" placeholder="Chiedi al Coach di Budget AI..." onkeydown="if(event.key==='Enter') submitAiChat()" class="ios-input flex-1 px-3.5 text-[14px]">
+          <button id="voiceMicBtn" onclick="toggleVoiceRecognition()" aria-label="Parla con il Coach di Budget AI" title="Parla con il Coach di Budget AI" class="w-11 h-11 rounded-full bg-[#171A21] hover:bg-[#20242E] text-[#DCE1EA] hover:text-white border border-white/[0.09] flex items-center justify-center transition flex-shrink-0 active:scale-95">
             <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z"/></svg>
           </button>
           <button onclick="submitAiChat()" aria-label="Invia messaggio" class="w-11 h-11 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#04140C] flex items-center justify-center transition flex-shrink-0 active:scale-95">
@@ -1246,7 +1251,7 @@
           Vedi Movimenti
         </button>
         <button onclick="askCoachFromInsight()" class="flex-1 h-11 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-[#04140C] font-semibold text-xs transition">
-          Chiedi al Consulente
+          Chiedi al Coach di Budget AI
         </button>
       </div>
     </div>
@@ -1432,6 +1437,11 @@
         <button onclick="closeReceiptModal()" aria-label="Chiudi" class="sheet-close-btn">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
+      </div>
+
+      <div class="mb-3.5 p-3 rounded-xl bg-amber-400/10 border border-amber-400/25 text-[11px] text-amber-100 leading-relaxed flex items-start justify-between gap-2">
+        <span><strong class="text-amber-300">Fase 1 locale:</strong> l'OCR Cloud AI su foto reali è in pausa (nessuna immagine inviata a server esterni). Prova subito gli esempi qui sotto.</span>
+        <button type="button" onclick="closeReceiptModal(); openPremiumModal();" class="text-amber-300 font-semibold underline flex-shrink-0">PRO</button>
       </div>
 
       <label class="block relative rounded-2xl border border-dashed border-white/20 bg-[#090B0E] p-6 text-center cursor-pointer hover:border-emerald-400/60 transition mb-4 overflow-hidden">
@@ -1698,23 +1708,19 @@
         </button>
       </div>
 
-      <!-- 0. Direct Gemini API Key (Web/Render & Android Beta) -->
-      <div id="settingsGeminiKeyCard" class="p-4 rounded-2xl bg-[#090B0E] border border-white/[0.07] space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="text-[13px] font-semibold text-white">Gemini AI — Chiave API Personale</span>
-          <span id="geminiKeyStatusBadge" class="text-[11px] text-[#9AA2B1] font-semibold">Non impostata</span>
+      <!-- 0. Coach di Budget AI Status (Phase 1: Local-Only, zero BYOK) -->
+      <div id="settingsAiStatusCard" class="p-4 rounded-2xl bg-[#090B0E] border border-white/[0.07] space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[13px] font-semibold text-white">Coach di Budget AI</span>
+          <span id="geminiKeyStatusBadge" class="text-[11px] text-emerald-400 font-semibold">Motore Locale (Fase 1)</span>
         </div>
-        <p class="text-xs text-[#9AA2B1] leading-relaxed">Funziona subito sia su <strong class="text-white">iPhone / Web (Render)</strong> sia su <strong class="text-white">APK Android</strong>. Inserisci una chiave di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-emerald-400 underline">Google AI Studio</a> (salvata solo sul tuo dispositivo) per usare Consulente AI e OCR Scontrini.</p>
-        <div class="flex gap-2">
-          <input id="geminiApiKeyInput" type="password" placeholder="AIzaSy..." autocomplete="off" class="ios-input flex-1 px-3 !text-[14px] !min-h-[40px] font-mono">
-          <button type="button" onclick="toggleGeminiKeyVisibility()" title="Mostra/Nascondi chiave" class="h-10 px-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] text-[#DCE1EA] text-xs font-medium">Mostra</button>
+        <p class="text-xs text-[#9AA2B1] leading-relaxed">Nella Fase 1 gratuita SpeseSmart usa il <strong class="text-white">motore locale deterministico</strong> sul tuo dispositivo: nessuna chiave API richiesta, costo zero e nessun invio di dati a server AI esterni.</p>
+        <div class="p-2.5 rounded-xl bg-[#12151C] border border-white/[0.06] text-[11px] text-[#9AA2B1] leading-relaxed">
+          <strong class="text-[#DCE1EA]">Avviso AI Act (Art. 50):</strong> analisi e suggerimenti hanno esclusivamente scopo informativo ed educativo e non costituiscono consulenza finanziaria, fiscale o di investimento.
         </div>
-        <div class="grid grid-cols-3 gap-2">
-          <button type="button" onclick="saveGeminiApiKey()" class="h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#05120C] font-semibold text-xs transition">Salva</button>
-          <button type="button" onclick="testGeminiKeyFromSettings()" class="h-10 rounded-xl bg-white/[0.1] hover:bg-white/[0.16] text-white font-semibold text-xs transition">Testa</button>
-          <button type="button" onclick="clearGeminiApiKey()" class="h-10 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-semibold text-xs transition">Rimuovi</button>
-        </div>
-        <div id="geminiTestFeedback" class="hidden text-[11px] leading-relaxed p-2.5 rounded-xl border"></div>
+        <button type="button" onclick="closeSettingsModal(); openPremiumModal();" class="w-full h-10 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/30 text-amber-300 font-semibold text-xs transition">
+          Scopri SpeseSmart PRO — Lista d'attesa
+        </button>
       </div>
 
       <!-- 1. Google Drive Sync (Indipendente) -->
@@ -1889,11 +1895,8 @@
           <button type="button" onclick="closeAccountModal(); openSettingsModal();" class="text-emerald-400 font-semibold underline ml-1">Configura in Impostazioni</button>
         </div>
 
-        <div id="webAiHintBox" class="hidden p-3 rounded-xl bg-[#090B0E] border border-emerald-500/25 text-[11px] text-[#B8C0CE] leading-relaxed space-y-2">
-          <p>Su <strong class="text-white">Safari / Render (iPhone o Web)</strong> non serve accedere con Apple o Google per attivare l'AI: collega subito la tua chiave personale Gemini AI nelle Impostazioni.</p>
-          <button type="button" onclick="closeAccountModal(); openAiSettingsFocus();" class="w-full h-9 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-xs transition">
-            Collega Chiave Gemini AI
-          </button>
+        <div id="webAiHintBox" class="hidden p-3 rounded-xl bg-[#090B0E] border border-white/[0.08] text-[11px] text-[#B8C0CE] leading-relaxed">
+          In questa Fase 1 gratuita tutte le analisi locali funzionano anche senza account e senza alcuna chiave API.
         </div>
 
         <button onclick="closeAccountModal()" class="w-full py-2.5 text-xs font-medium text-[#9AA2B1] hover:text-white transition">
@@ -1934,8 +1937,8 @@
       </div>
 
       <div>
-        <h3 class="text-[20px] font-bold text-white tracking-[-0.02em]">Controllo totale del patrimonio</h3>
-        <p class="text-xs text-[#9AA2B1] mt-1 leading-relaxed">100% Privacy sul tuo dispositivo e Cloud personale. Sblocca il Consulente Vocale, gli Investimenti & PAC illimitati e l'import CSV.</p>
+        <h3 class="text-[20px] font-bold text-white tracking-[-0.02em]">SpeseSmart PRO è in arrivo</h3>
+        <p class="text-xs text-[#9AA2B1] mt-1 leading-relaxed">In questa <strong class="text-white">Fase 1 gratuita</strong> non è attivo alcun pagamento. Le funzioni locali girano sul tuo dispositivo; in futuro PRO sbloccherà Coach di Budget AI Cloud, OCR Smart, Investimenti &amp; PAC illimitati e import CSV.</p>
       </div>
 
       <!-- Feature Comparison -->
@@ -1946,16 +1949,29 @@
           <span class="col-span-3 text-center text-amber-300">Pro</span>
         </div>
         <div class="grid grid-cols-12 px-3.5 py-2.5 items-center"><span class="col-span-6 text-[#DCE1EA]">Spese & Multi-Conto</span><span class="col-span-3 text-center text-emerald-400">Incluso</span><span class="col-span-3 text-center text-emerald-400 font-semibold">Incluso</span></div>
-        <div class="grid grid-cols-12 px-3.5 py-2.5 items-center"><span class="col-span-6 text-[#DCE1EA]">Consulente & Voce</span><span class="col-span-3 text-center text-[#858E9E]">Base</span><span class="col-span-3 text-center text-emerald-400 font-semibold">Completo</span></div>
-        <div class="grid grid-cols-12 px-3.5 py-2.5 items-center"><span class="col-span-6 text-[#DCE1EA]">Scansione Scontrini</span><span class="col-span-3 text-center text-[#858E9E]">3/mese</span><span class="col-span-3 text-center text-emerald-400 font-semibold">Illimitata</span></div>
+        <div class="grid grid-cols-12 px-3.5 py-2.5 items-center"><span class="col-span-6 text-[#DCE1EA]">Coach di Budget AI & Voce</span><span class="col-span-3 text-center text-[#858E9E]">Locale</span><span class="col-span-3 text-center text-emerald-400 font-semibold">Fair Use Cloud</span></div>
+        <div class="grid grid-cols-12 px-3.5 py-2.5 items-center"><span class="col-span-6 text-[#DCE1EA]">Scansione Scontrini OCR</span><span class="col-span-3 text-center text-[#858E9E]">Demo</span><span class="col-span-3 text-center text-emerald-400 font-semibold">Fair Use Cloud</span></div>
         <div class="grid grid-cols-12 px-3.5 py-2.5 items-center"><span class="col-span-6 text-[#DCE1EA]">Investimenti & PAC</span><span class="col-span-3 text-center text-amber-300">1 volta</span><span class="col-span-3 text-center text-emerald-400 font-semibold">Illimitati</span></div>
         <div class="grid grid-cols-12 px-3.5 py-2.5 items-center"><span class="col-span-6 text-[#DCE1EA]">Simulatore PAC</span><span class="col-span-3 text-center text-amber-300">1 volta</span><span class="col-span-3 text-center text-emerald-400 font-semibold">Illimitato</span></div>
         <div class="grid grid-cols-12 px-3.5 py-2.5 items-center"><span class="col-span-6 text-[#DCE1EA]">Obiettivi & Rapide</span><span class="col-span-3 text-center text-[#858E9E]">1 / 4</span><span class="col-span-3 text-center text-emerald-400 font-semibold">Illimitati</span></div>
         <div class="grid grid-cols-12 px-3.5 py-2.5 items-center"><span class="col-span-6 text-[#DCE1EA]">Import CSV Bancario</span><span class="col-span-3 text-center text-[#737C8C]">—</span><span class="col-span-3 text-center text-emerald-400 font-semibold">Incluso</span></div>
       </div>
 
-      <!-- Clickable StoreKit Pricing Cards -->
-      <div class="grid grid-cols-3 gap-2.5 text-center">
+      <!-- Phase 1 Free Validation Waitlist (Zero Payments, Zero Server Email Collection) -->
+      <div id="phase1WaitlistSection" class="p-4 rounded-2xl bg-amber-400/8 border border-amber-400/25 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-amber-300">Lista d'attesa SpeseSmart PRO</span>
+          <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">0 € ora</span>
+        </div>
+        <p id="proWaitlistStatusNote" class="text-[11px] text-[#B8C0CE] leading-relaxed">Nessun pagamento attivo in Fase 1: salvataggio 100% locale senza raccolta dati.</p>
+        <button id="proWaitlistBtn" type="button" onclick="toggleProWaitlist()" class="w-full h-11 rounded-2xl bg-amber-400 hover:bg-amber-300 text-[#1A1304] font-semibold text-xs transition active:scale-[0.98]">
+          Mi interessa PRO — Avvisami
+        </button>
+        <p class="text-[10px] text-[#858E9E] leading-relaxed">I futuri piani PRO (incluso un eventuale Founders Lifetime) prevedranno soglie Fair Use mensili trasparenti per coprire i costi AI/OCR. <a href="mailto:feedback@spesesmart.app?subject=Lista%20d'attesa%20SpeseSmart%20PRO" class="text-emerald-400 underline">Invia un feedback facoltativo</a>.</p>
+      </div>
+
+      <!-- Preserved StoreKit Pricing Cards (Hidden in Phase 1 Free Mode, enabled in Phase 2) -->
+      <div id="storekitPricingSection" class="hidden grid grid-cols-3 gap-2.5 text-center">
         <button onclick="purchaseProPlan('monthly')" class="p-3.5 rounded-2xl bg-[#090B0E] hover:border-white/25 border border-white/[0.08] transition active:scale-[0.98]">
           <span class="text-[11px] text-[#9AA2B1] block">Mensile</span>
           <span class="text-[17px] font-bold text-white num block mt-1">2,99 €</span>
@@ -1970,7 +1986,7 @@
         <button onclick="purchaseProPlan('lifetime')" class="p-3.5 rounded-2xl bg-[#090B0E] hover:border-emerald-400/50 border border-white/[0.08] transition active:scale-[0.98]">
           <span class="text-[11px] text-emerald-400 font-semibold block">Founders</span>
           <span class="text-[17px] font-bold text-white num block mt-1">49 €</span>
-          <span class="text-[10px] text-[#858E9E]">a vita</span>
+          <span class="text-[10px] text-[#858E9E]">a vita · Fair Use AI</span>
         </button>
       </div>
 
@@ -1986,8 +2002,8 @@
       <!-- Interactive Demo Mode Switcher (auto-hidden in iOS App Store build, active on Web & Android Beta) -->
       <div id="demoPlanSwitcherBox" class="p-3.5 rounded-2xl bg-[#171A21] border border-white/[0.08] flex items-center justify-between gap-3">
         <div>
-          <span id="demoPlanSwitcherTitle" class="text-xs font-semibold text-white block">Modalità Anteprima Piano (Web)</span>
-          <span class="text-[11px] text-[#9AA2B1]">Testa i limiti Free o l'esperienza Pro</span>
+          <span id="demoPlanSwitcherTitle" class="text-xs font-semibold text-white block">Modalità Anteprima Piano (Fase 1)</span>
+          <span class="text-[11px] text-[#9AA2B1]">Testa i limiti Free o l'anteprima Pro (0 €)</span>
         </div>
         <button id="demoPlanToggleBtn" onclick="toggleDemoProPlan()" class="h-10 px-4 rounded-xl bg-amber-400 text-[#1A1304] font-semibold text-xs transition flex-shrink-0">
           Passa a Free

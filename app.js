@@ -571,12 +571,50 @@ function applyPrivacyModeUI() {
   if (txt) txt.innerText = state.privacyMode ? 'Nascosto' : 'Visibile';
 }
 
+const WAITLIST_STORAGE_KEY = 'spesesmart_pro_waitlist';
+
+function isWaitlistJoined() {
+  try {
+    return localStorage.getItem(WAITLIST_STORAGE_KEY) === 'true';
+  } catch (_) {
+    return false;
+  }
+}
+
+function updateWaitlistUI() {
+  const joined = isWaitlistJoined();
+  const btn = document.getElementById('proWaitlistBtn');
+  const note = document.getElementById('proWaitlistStatusNote');
+  if (btn) {
+    btn.innerText = joined ? '✓ Preferenza salvata in locale' : 'Mi interessa PRO — Avvisami';
+    btn.className = joined
+      ? 'w-full h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-semibold text-xs transition'
+      : 'w-full h-11 rounded-2xl bg-amber-400 hover:bg-amber-300 text-[#1A1304] font-semibold text-xs transition active:scale-[0.98]';
+  }
+  if (note) {
+    note.innerText = joined
+      ? 'Salvato solo sul tuo dispositivo: nessun addebito e nessuna email inviata automaticamente.'
+      : 'Nessun pagamento attivo in Fase 1: salvataggio 100% locale senza raccolta dati.';
+  }
+}
+
+window.toggleProWaitlist = function() {
+  const next = !isWaitlistJoined();
+  try {
+    if (next) localStorage.setItem(WAITLIST_STORAGE_KEY, 'true');
+    else localStorage.removeItem(WAITLIST_STORAGE_KEY);
+  } catch (_) {}
+  updateWaitlistUI();
+  showToast(next ? 'Interesse per SpeseSmart PRO registrato in locale!' : 'Preferenza rimossa dalla lista d\'attesa locale.');
+};
+
 function updatePlanBadgeUI() {
   const badge = document.getElementById('planBadgeBtn');
   const demoBtn = document.getElementById('demoPlanToggleBtn');
+  const isPhase1 = window.NativeBridge?.isPhase1FreeMode ? window.NativeBridge.isPhase1FreeMode() : true;
   if (badge) {
     if (state.isPro) {
-      badge.innerText = 'PRO';
+      badge.innerText = isPhase1 ? 'BETA' : 'PRO';
       badge.className = 'px-1.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-[0.06em] bg-amber-400/15 text-amber-300 border border-amber-400/25 hover:bg-amber-400/25 transition';
     } else {
       badge.innerText = 'FREE';
@@ -584,11 +622,18 @@ function updatePlanBadgeUI() {
     }
   }
   if (demoBtn) {
-    demoBtn.innerText = state.isPro ? 'Passa a Free' : 'Attiva Demo Pro';
+    demoBtn.innerText = state.isPro ? 'Passa a Free' : 'Anteprima Pro';
     demoBtn.className = state.isPro
       ? 'h-10 px-4 rounded-xl bg-white/[0.1] text-white font-semibold text-xs transition flex-shrink-0'
       : 'h-10 px-4 rounded-xl bg-amber-400 text-[#1A1304] font-semibold text-xs transition flex-shrink-0';
   }
+  const pricingBox = document.getElementById('storekitPricingSection');
+  const waitlistBox = document.getElementById('phase1WaitlistSection');
+  if (pricingBox && waitlistBox) {
+    pricingBox.classList.toggle('hidden', isPhase1);
+    waitlistBox.classList.toggle('hidden', !isPhase1);
+  }
+  updateWaitlistUI();
 }
 
 window.openPremiumModal = function() {
@@ -603,7 +648,7 @@ window.toggleDemoProPlan = function() {
   persistState();
   updatePlanBadgeUI();
   renderAll();
-  showToast(state.isPro ? 'SpeseSmart PRO attivato' : 'Modalità Piano FREE attiva');
+  showToast(state.isPro ? 'Anteprima funzionalità PRO attiva (nessun addebito)' : 'Modalità Piano FREE attiva');
 };
 
 // ==========================================================
@@ -1176,6 +1221,10 @@ window.handleReceiptUpload = function(event) {
     } catch (err) {
       overlay.classList.add('hidden');
       showToast(err?.message || 'Errore lettura scontrino, riprova');
+      if (err?.code === 'PHASE1_CLOUD_AI_PAUSED') {
+        closeReceiptModal();
+        openPremiumModal();
+      }
     }
   };
   reader.readAsDataURL(file);
@@ -2209,7 +2258,7 @@ window.submitAiChat = async function(fromVoice = false) {
   input.value = '';
 
   if (!state.isPro) {
-    appendChatBubble('assistant', 'Il Consulente completo (testo e voce) è incluso in SpeseSmart Pro. Puoi attivare la modalità Demo Pro dalle Impostazioni per provarlo subito.', 'Piano Free');
+    appendChatBubble('assistant', 'Il Coach di Budget AI completo (testo e voce) è incluso nella futura versione SpeseSmart PRO. Puoi attivare l\'anteprima gratuita dalle Impostazioni o iscriverti alla lista d\'attesa.', 'Piano Free');
     return;
   }
 
@@ -3079,15 +3128,18 @@ function showInlineFeedback(boxId, message, tone = 'ok') {
 
 function updateGeminiKeyBadge() {
   const badge = document.getElementById('geminiKeyStatusBadge');
-  const key = window.AIPlanner?.getDirectGeminiApiKey ? window.AIPlanner.getDirectGeminiApiKey() : '';
+  const cloudAiEnabled = Boolean(window.NativeBridge?.isCloudAiEnabled && window.NativeBridge.isCloudAiEnabled());
   const renderUrl = window.NativeBridge?.getApiBaseUrl ? window.NativeBridge.getApiBaseUrl() : '';
 
   if (badge) {
-    if (key) {
-      badge.innerText = 'Attiva (Chiave Personale)';
+    if (!cloudAiEnabled) {
+      badge.innerText = 'Motore Locale (Fase 1)';
       badge.className = 'text-[11px] text-emerald-400 font-semibold';
+    } else if (renderUrl) {
+      badge.innerText = 'Cloud AI attiva';
+      badge.className = 'text-[11px] text-sky-400 font-semibold';
     } else {
-      badge.innerText = 'Non impostata';
+      badge.innerText = 'Non configurata';
       badge.className = 'text-[11px] text-[#9AA2B1] font-semibold';
     }
   }
@@ -3096,38 +3148,35 @@ function updateGeminiKeyBadge() {
   const statusText = document.getElementById('coachAiStatusText');
   const connectBtn = document.getElementById('coachConnectAiBtn');
   if (dot && statusText && connectBtn) {
-    if (key) {
+    if (!cloudAiEnabled) {
       dot.className = 'w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0';
-      statusText.innerText = 'Gemini AI Personale attiva';
-      connectBtn.innerText = 'Configura';
-      connectBtn.className = 'h-7 px-3 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] text-[#DCE1EA] text-[11px] font-semibold flex-shrink-0 transition';
+      statusText.innerText = 'Motore Locale · Gratis & Privacy 100%';
+      connectBtn.innerText = 'Lista d\'attesa';
+      connectBtn.className = 'h-7 px-3 rounded-full bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/30 text-amber-300 text-[11px] font-semibold flex-shrink-0 transition';
     } else if (renderUrl) {
       dot.className = 'w-2 h-2 rounded-full bg-sky-400 flex-shrink-0';
-      statusText.innerText = 'Server Render collegato';
+      statusText.innerText = 'Coach Cloud AI collegato';
       connectBtn.innerText = 'Impostazioni';
       connectBtn.className = 'h-7 px-3 rounded-full bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-[11px] font-semibold flex-shrink-0 transition';
     } else {
-      dot.className = 'w-2 h-2 rounded-full bg-amber-400 flex-shrink-0';
-      statusText.innerText = 'Motore Locale · Nessuna AI collegata';
-      connectBtn.innerText = 'Collega AI';
-      connectBtn.className = 'h-7 px-3 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold flex-shrink-0 transition';
+      dot.className = 'w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0';
+      statusText.innerText = 'Motore Locale · Gratis & Privacy 100%';
+      connectBtn.innerText = 'PRO in arrivo';
+      connectBtn.className = 'h-7 px-3 rounded-full bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/30 text-amber-300 text-[11px] font-semibold flex-shrink-0 transition';
     }
   }
 
   const webHint = document.getElementById('webAiHintBox');
   if (webHint) {
-    const isNative = Boolean(window.NativeBridge?.isNative && window.NativeBridge.isNative());
-    webHint.classList.toggle('hidden', isNative);
+    webHint.classList.add('hidden');
   }
 }
 
 window.openAiSettingsFocus = function() {
   openSettingsModal();
   setTimeout(() => {
-    const card = document.getElementById('settingsGeminiKeyCard');
-    const input = document.getElementById('geminiApiKeyInput');
+    const card = document.getElementById('settingsAiStatusCard');
     card?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    setTimeout(() => input?.focus(), 220);
   }, 140);
 };
 
