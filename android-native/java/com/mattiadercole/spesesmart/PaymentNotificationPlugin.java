@@ -98,7 +98,7 @@ public class PaymentNotificationPlugin extends Plugin {
         );
         JSObject ret = new JSObject();
         ret.put("enabled", prefs.getBoolean(PaymentNotificationListenerService.KEY_ENABLED, true));
-        ret.put("broadMode", prefs.getBoolean(PaymentNotificationListenerService.KEY_BROAD_MODE, true));
+        ret.put("broadMode", prefs.getBoolean(PaymentNotificationListenerService.KEY_BROAD_MODE, false));
         ret.put("granted", hasNotificationAccess());
         call.resolve(ret);
     }
@@ -110,7 +110,7 @@ public class PaymentNotificationPlugin extends Plugin {
             Context.MODE_PRIVATE
         );
         boolean enabled = call.getBoolean("enabled", true);
-        boolean broadMode = call.getBoolean("broadMode", true);
+        boolean broadMode = call.getBoolean("broadMode", false);
         prefs.edit()
             .putBoolean(PaymentNotificationListenerService.KEY_ENABLED, enabled)
             .putBoolean(PaymentNotificationListenerService.KEY_BROAD_MODE, broadMode)
@@ -146,6 +146,39 @@ public class PaymentNotificationPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void getDebugLog(PluginCall call) {
+        SharedPreferences qPrefs = getContext().getSharedPreferences(
+            PaymentNotificationListenerService.QUEUE_PREFS,
+            Context.MODE_PRIVATE
+        );
+        String raw = qPrefs.getString(PaymentNotificationListenerService.KEY_DEBUG_LOG_JSON, "[]");
+        JSArray out = new JSArray();
+        try {
+            JSONArray arr = new JSONArray(raw);
+            for (int i = 0; i < arr.length(); i++) {
+                out.put(arr.get(i));
+            }
+        } catch (Exception ignored) {
+        }
+
+        JSObject ret = new JSObject();
+        ret.put("entries", out);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void clearDebugLog(PluginCall call) {
+        SharedPreferences qPrefs = getContext().getSharedPreferences(
+            PaymentNotificationListenerService.QUEUE_PREFS,
+            Context.MODE_PRIVATE
+        );
+        qPrefs.edit().putString(PaymentNotificationListenerService.KEY_DEBUG_LOG_JSON, "[]").apply();
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void simulateNotification(PluginCall call) {
         try {
             long now = System.currentTimeMillis();
@@ -153,7 +186,26 @@ public class PaymentNotificationPlugin extends Plugin {
             String merchant = call.getString("merchant", "Esselunga Supermercato");
             double amount = call.getDouble("amount", 18.50);
             String type = call.getString("type", "expense");
+            boolean checkDedup = call.getBoolean("checkDedup", false);
             String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(now));
+            String simPkg = "com.mattiadercole.spesesmart.sim." + source.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+
+            if (checkDedup) {
+                String dupReason = PaymentNotificationListenerService.checkAndRecordDeduplication(simPkg, amount, type);
+                if (dupReason != null) {
+                    PaymentNotificationListenerService.appendDebugLog(
+                        getContext().getApplicationContext(),
+                        simPkg, source, "ignored", dupReason, amount, merchant,
+                        "[Test] " + source + " · " + merchant + " €" + amount
+                    );
+                    JSObject ret = new JSObject();
+                    ret.put("ok", true);
+                    ret.put("deduplicated", true);
+                    ret.put("reason", dupReason);
+                    call.resolve(ret);
+                    return;
+                }
+            }
 
             JSONObject tx = new JSONObject();
             tx.put("id", now);
@@ -162,12 +214,18 @@ public class PaymentNotificationPlugin extends Plugin {
             tx.put("amount", Math.round(amount * 100.0) / 100.0);
             tx.put("type", type);
             tx.put("date", today);
-            tx.put("packageName", "com.mattiadercole.spesesmart.sim");
+            tx.put("packageName", simPkg);
 
+            PaymentNotificationListenerService.appendDebugLog(
+                getContext().getApplicationContext(),
+                simPkg, source, "accepted", "simulated", amount, merchant,
+                "[Test] " + source + " · " + merchant + " €" + amount
+            );
             PaymentNotificationListenerService.enqueueAndEmit(getContext().getApplicationContext(), tx);
 
             JSObject ret = new JSObject();
             ret.put("ok", true);
+            ret.put("deduplicated", false);
             ret.put("transaction", JSObject.fromJSONObject(tx));
             call.resolve(ret);
         } catch (Exception e) {

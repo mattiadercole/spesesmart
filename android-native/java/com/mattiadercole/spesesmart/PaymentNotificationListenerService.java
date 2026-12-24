@@ -26,9 +26,14 @@ public class PaymentNotificationListenerService extends NotificationListenerServ
     public static final String KEY_ENABLED = "enabled";
     public static final String KEY_BROAD_MODE = "broadMode";
     public static final String KEY_PENDING_JSON = "pending_transactions";
+    public static final String KEY_DEBUG_LOG_JSON = "debug_log_entries";
 
     private static final Object QUEUE_LOCK = new Object();
-    private static final long DEDUP_WINDOW_MS = 90_000L;
+    private static final Object LOG_LOCK = new Object();
+    private static final int MAX_DEBUG_LOG_ENTRIES = 15;
+
+    // 120-second deduplication window (covers Google Wallet + Bank app double notifications)
+    private static final long DEDUP_WINDOW_MS = 120_000L;
     private static final ConcurrentHashMap<String, Long> RECENT_CACHE = new ConcurrentHashMap<>();
 
     private static final Map<String, String> KNOWN_PAYMENT_PACKAGES = new HashMap<>();
@@ -82,7 +87,7 @@ public class PaymentNotificationListenerService extends NotificationListenerServ
     );
 
     private static final Pattern BLOCKLIST_PATTERN = Pattern.compile(
-        "(otp|codice di verifica|codice usa e getta|codice temporaneo|verification code|security code|one[- ]time|password|pin di|offerta|promozione|sconto del|invita un amico|cashback disponibile|nuovo messaggio|aggiornamento app)",
+        "(otp|codice di verifica|codice usa e getta|codice temporaneo|verification code|security code|one[- ]time|password|pin di|pin carta|offerta|promozione|sconto del|invita un amico|cashback disponibile|nuovo messaggio|aggiornamento app|pre[- ]?autorizzaz|non autorizzat|rifiutat[oa]|negat[oa]|fallit[oa]|annullat[oa]|stornat[oa]|declined|failed|cancelled|saldo disponibile|estratto conto|scadenza carta)",
         Pattern.CASE_INSENSITIVE
     );
 
@@ -103,6 +108,8 @@ public class PaymentNotificationListenerService extends NotificationListenerServ
         Pattern.CASE_INSENSITIVE
     );
 
+    private static final Pattern OTP_REDACT_PATTERN = Pattern.compile("\\b\\d{5,8}\\b");
+
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         if (sbn == null || sbn.getNotification() == null) return;
@@ -116,7 +123,8 @@ public class PaymentNotificationListenerService extends NotificationListenerServ
 
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         if (!prefs.getBoolean(KEY_ENABLED, true)) return;
-        boolean broadMode = prefs.getBoolean(KEY_BROAD_MODE, true);
+        // Safe default: false (listen only to known wallets & banking apps unless user enables broadMode)
+        boolean broadMode = prefs.getBoolean(KEY_BROAD_MODE, false);
 
         String knownSource = KNOWN_PAYMENT_PACKAGES.get(pkg);
         boolean isKnownPackage = knownSource != null;
@@ -132,33 +140,43 @@ public class PaymentNotificationListenerService extends NotificationListenerServ
         String combined = (title + " " + body).trim();
         if (combined.isEmpty()) return;
 
-        if (BLOCKLIST_PATTERN.matcher(combined).find()) return;
+        String sourceName = knownSource != null ? knownSource : extractReadableAppName(pkg);
+
+        if (BLOCKLIST_PATTERN.matcher(combined).find()) {
+            if (isKnownPackage) {
+                appendDebugLog(getApplicationContext(), pkg, sourceName, "ignored", "blocklist", 0, "", combined);
+            }
+            return;
+        }
 
         boolean hasPaymentKeyword = PAYMENT_KEYWORD_PATTERN.matcher(combined).find();
         // Google Play Services (gms) or unknown broad packages must also contain a payment keyword
         if ((!isKnownPackage || "com.google.android.gms".equals(pkg)) && !hasPaymentKeyword) {
+            if (isKnownPackage && CURRENCY_PATTERN.matcher(combined).find()) {
+                appendDebugLog(getApplicationContext(), pkg, sourceName, "ignored", "missing_keyword", 0, "", combined);
+            }
             return;
         }
 
         double amount = extractAmount(combined);
-        if (amount <= 0.0 || amount > 100000.0) return;
+        if (amount <= 0.0 || amount > 100000.0) {
+            if (isKnownPackage && hasPaymentKeyword) {
+                appendDebugLog(getApplicationContext(), pkg, sourceName, "ignored", "no_valid_amount", 0, "", combined);
+            }
+            return;
+        }
 
-        String sourceName = knownSource != null ? knownSource : extractReadableAppName(pkg);
         String txType = INCOME_PATTERN.matcher(combined).find() ? "income" : "expense";
         String merchant = extractMerchant(title, body, sourceName);
 
-        // 90-second deduplication across identical package + amountCents + merchant
-        long cents = Math.round(amount * 100);
-        String dedupKey = pkg + "|" + cents + "|" + merchant.toLowerCase(Locale.ROOT);
-        long now = System.currentTimeMillis();
-        Long prevTs = RECENT_CACHE.get(dedupKey);
-        if (prevTs != null && (now - prevTs) < DEDUP_WINDOW_MS) {
+        String dupReason = checkAndRecordDeduplication(pkg, amount, txType);
+        if (dupReason != null) {
+            appendDebugLog(getApplicationContext(), pkg, sourceName, "ignored", dupReason, amount, merchant, combined);
             return;
         }
-        RECENT_CACHE.put(dedupKey, now);
-        pruneDedupCache(now);
 
         try {
+            long now = System.currentTimeMillis();
             String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(now));
             JSONObject tx = new JSONObject();
             tx.put("id", now);
@@ -169,9 +187,77 @@ public class PaymentNotificationListenerService extends NotificationListenerServ
             tx.put("date", today);
             tx.put("packageName", pkg);
 
+            appendDebugLog(getApplicationContext(), pkg, sourceName, "accepted", "ok", amount, merchant, combined);
             enqueueAndEmit(getApplicationContext(), tx);
         } catch (Exception ignored) {
         }
+    }
+
+    /**
+     * Checks both same-package and cross-package (Google Pay + Bank app) deduplication within 120s.
+     * Returns null if unique (and records keys), or the duplicate reason string if suppressed.
+     */
+    public static String checkAndRecordDeduplication(String pkg, double amount, String txType) {
+        long cents = Math.round(amount * 100);
+        String samePkgKey = "pkg|" + pkg + "|" + cents + "|" + txType;
+        String crossPkgKey = "cross|" + cents + "|" + txType;
+        long now = System.currentTimeMillis();
+
+        Long prevSame = RECENT_CACHE.get(samePkgKey);
+        if (prevSame != null && (now - prevSame) < DEDUP_WINDOW_MS) {
+            return "duplicate_same_app";
+        }
+        Long prevCross = RECENT_CACHE.get(crossPkgKey);
+        if (prevCross != null && (now - prevCross) < DEDUP_WINDOW_MS) {
+            return "duplicate_cross_app";
+        }
+
+        RECENT_CACHE.put(samePkgKey, now);
+        RECENT_CACHE.put(crossPkgKey, now);
+        pruneDedupCache(now);
+        return null;
+    }
+
+    public static void appendDebugLog(Context ctx, String pkg, String source, String status, String reason, double amount, String merchant, String rawText) {
+        if (ctx == null) return;
+        synchronized (LOG_LOCK) {
+            SharedPreferences qPrefs = ctx.getSharedPreferences(QUEUE_PREFS, MODE_PRIVATE);
+            String existingRaw = qPrefs.getString(KEY_DEBUG_LOG_JSON, "[]");
+            try {
+                JSONArray arr = new JSONArray(existingRaw);
+                long now = System.currentTimeMillis();
+                String timeStr = new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date(now));
+                String preview = sanitizePreview(rawText);
+
+                JSONObject entry = new JSONObject();
+                entry.put("ts", now);
+                entry.put("time", timeStr);
+                entry.put("pkg", pkg != null ? pkg : "");
+                entry.put("source", source != null ? source : "");
+                entry.put("status", status != null ? status : "ignored");
+                entry.put("reason", reason != null ? reason : "");
+                entry.put("amount", Math.round(amount * 100.0) / 100.0);
+                entry.put("merchant", merchant != null ? merchant : "");
+                entry.put("preview", preview);
+
+                JSONArray updated = new JSONArray();
+                updated.put(entry);
+                int limit = Math.min(arr.length(), MAX_DEBUG_LOG_ENTRIES - 1);
+                for (int i = 0; i < limit; i++) {
+                    updated.put(arr.get(i));
+                }
+                qPrefs.edit().putString(KEY_DEBUG_LOG_JSON, updated.toString()).apply();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private static String sanitizePreview(String raw) {
+        if (raw == null || raw.isEmpty()) return "";
+        String cleaned = OTP_REDACT_PATTERN.matcher(raw).replaceAll("[***]");
+        cleaned = cleaned.replaceAll("\\s+", " ").trim();
+        if (cleaned.length() > 80) cleaned = cleaned.substring(0, 77) + "...";
+        return cleaned;
     }
 
     public static void enqueueAndEmit(Context ctx, JSONObject tx) {
