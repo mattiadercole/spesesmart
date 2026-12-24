@@ -461,10 +461,10 @@ export const NativeBridge = {
         supported: true,
         granted: Boolean(perm?.granted),
         enabled: settings?.enabled !== false,
-        broadMode: settings?.broadMode !== false
+        broadMode: Boolean(settings?.broadMode)
       };
     } catch (_) {
-      return { supported: true, granted: false, enabled: true, broadMode: true };
+      return { supported: true, granted: false, enabled: true, broadMode: false };
     }
   },
 
@@ -499,10 +499,32 @@ export const NativeBridge = {
     }
   },
 
-  async simulateAndroidAutoPayment({ source, merchant, amount, type = 'expense' }) {
+  async getAutoPayDebugLog() {
+    const plugin = this.getPaymentPlugin();
+    if (!plugin || typeof plugin.getDebugLog !== 'function') return [];
+    try {
+      const res = await plugin.getDebugLog();
+      return Array.isArray(res?.entries) ? res.entries : [];
+    } catch (_) {
+      return [];
+    }
+  },
+
+  async clearAutoPayDebugLog() {
+    const plugin = this.getPaymentPlugin();
+    if (!plugin || typeof plugin.clearDebugLog !== 'function') return false;
+    try {
+      await plugin.clearDebugLog();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  },
+
+  async simulateAndroidAutoPayment({ source, merchant, amount, type = 'expense', checkDedup = false }) {
     const plugin = this.getPaymentPlugin();
     if (plugin) {
-      return plugin.simulateNotification({ source, merchant, amount, type });
+      return plugin.simulateNotification({ source, merchant, amount, type, checkDedup: Boolean(checkDedup) });
     }
     // Web fallback simulation
     const tx = {
@@ -514,7 +536,7 @@ export const NativeBridge = {
       date: new Date().toISOString().split('T')[0]
     };
     window.dispatchEvent(new CustomEvent('spesesmart:autopay', { detail: tx }));
-    return { ok: true, transaction: tx };
+    return { ok: true, deduplicated: false, transaction: tx };
   },
 
   onAutoPaymentDetected(callback) {

@@ -137,6 +137,8 @@ window.state = {
   coachVoiceReply: false,
   deductGoalsFromSafe: true,
   receiptScansThisMonth: 0,
+  autoPayDraftMode: true,
+  pendingAutoPayDrafts: [],
   parsedImportItems: [],
   accounts: JSON.parse(JSON.stringify(defaultAccounts)),
   accountRouting: JSON.parse(JSON.stringify(defaultAccountRouting)),
@@ -170,6 +172,8 @@ if (savedRaw) {
     if (typeof parsed.deductGoalsFromSafe === 'boolean') state.deductGoalsFromSafe = parsed.deductGoalsFromSafe;
     if (typeof parsed.privacyMode === 'boolean') state.privacyMode = parsed.privacyMode;
     if (typeof parsed.receiptScansThisMonth === 'number') state.receiptScansThisMonth = parsed.receiptScansThisMonth;
+    if (typeof parsed.autoPayDraftMode === 'boolean') state.autoPayDraftMode = parsed.autoPayDraftMode;
+    if (Array.isArray(parsed.pendingAutoPayDrafts)) state.pendingAutoPayDrafts = parsed.pendingAutoPayDrafts.slice(0, 50);
   } catch (e) { console.error('Errore lettura localStorage:', e); }
 }
 
@@ -190,7 +194,9 @@ function persistState() {
     coachVoiceReply: state.coachVoiceReply,
     deductGoalsFromSafe: state.deductGoalsFromSafe,
     privacyMode: state.privacyMode,
-    receiptScansThisMonth: state.receiptScansThisMonth
+    receiptScansThisMonth: state.receiptScansThisMonth,
+    autoPayDraftMode: state.autoPayDraftMode,
+    pendingAutoPayDrafts: state.pendingAutoPayDrafts
   }));
 
   if (window.GoogleDriveService && window.GoogleDriveService.isConnected()) {
@@ -943,7 +949,10 @@ window.resetQuickAdds = function() {
 // ==========================================================
 // TRANSACTIONS CRUD, FILTERS (MULTI-CATEGORY) & CSV EXPORT
 // ==========================================================
+let editingAutoPayDraftId = null;
+
 window.openAddModal = function(isRecurringPreset = false) {
+  editingAutoPayDraftId = null;
   const meta = getSelectedMonthMeta();
   document.getElementById('editTxId').value = '';
   document.getElementById('modalTitle').innerText = 'Nuovo Movimento';
@@ -959,6 +968,7 @@ window.openAddModal = function(isRecurringPreset = false) {
 };
 
 window.openEditModal = function(id) {
+  editingAutoPayDraftId = null;
   const tx = state.transactions.find(t => t.id === id);
   if (!tx) return;
   document.getElementById('editTxId').value = tx.id;
@@ -982,7 +992,10 @@ window.deleteTransactionFromModal = function() {
   deleteTransaction(tx.id);
 };
 
-window.closeModal = function() { closeOverlay('addModal'); };
+window.closeModal = function() {
+  editingAutoPayDraftId = null;
+  closeOverlay('addModal');
+};
 
 window.setModalType = function(type, preselectedCat = null, preselectedAccId = null) {
   state.modalSelectedType = type;
@@ -1039,7 +1052,13 @@ window.saveTransactionFromModal = function() {
       showToast('Movimento aggiornato');
     }
   } else {
-    state.transactions.unshift({ id: Date.now(), type: state.modalSelectedType, amount, category: state.modalSelectedCategory, note, date, recurring, accountId });
+    const newTx = { id: Date.now(), type: state.modalSelectedType, amount, category: state.modalSelectedCategory, note, date, recurring, accountId };
+    if (editingAutoPayDraftId) {
+      newTx.autoPayId = editingAutoPayDraftId;
+      state.pendingAutoPayDrafts = (state.pendingAutoPayDrafts || []).filter(d => String(d.autoPayId) !== String(editingAutoPayDraftId));
+      editingAutoPayDraftId = null;
+    }
+    state.transactions.unshift(newTx);
     showToast(`Salvato: ${formatEUR(amount)} in ${state.modalSelectedCategory}`);
   }
 
@@ -2289,6 +2308,7 @@ window.copyMonthlyWrapped = function() {
 // ==========================================================
 function renderAll() {
   updateCurrentMonthSnapshot();
+  renderAutoPayDraftsBanner();
   renderSummaryMetrics();
   renderHomeAccountsStrip();
   renderQuickAddButtons();
@@ -3295,46 +3315,216 @@ window.testRenderServerFromSettings = async function() {
 };
 
 // ==========================================================
-// ANDROID AUTO-PAYMENT NOTIFICATION IMPORTER
+// ANDROID AUTO-PAYMENT NOTIFICATION IMPORTER (DRAFTS + DEDUP + LOCAL LOG)
 // ==========================================================
 const processedAutoPayIds = new Set();
+const recentJsAutoPayFingerprints = new Map(); // `${cents}|${type}|${date}` -> timestamp
+const JS_CROSS_APP_DEDUP_MS = 120_000;
+
+function escapeAutoPayHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function buildAutoPayTxPayload(tx) {
+  const amount = Math.round(parseFloat(tx.amount) * 100) / 100;
+  const txType = tx.type === 'income' ? 'income' : 'expense';
+  const source = (tx.source || 'Pagamento').trim();
+  const merchant = (tx.merchant || source).trim();
+  const autoId = String(tx.id || `${tx.date || todayISO()}_${amount}_${merchant}`);
+  const category = txType === 'income'
+    ? (state.categories.income[0]?.name || 'Stipendio')
+    : (window.AIPlanner ? window.AIPlanner.autoCategorizeText(`${source} ${merchant}`, state.categories) : 'Altro');
+  const accountId = (txType === 'income' ? state.accountRouting.salary : state.accountRouting.expenses) || state.accounts[0]?.id;
+
+  return {
+    autoPayId: autoId,
+    source,
+    merchant,
+    type: txType,
+    amount,
+    category,
+    note: `${source} • ${merchant}`,
+    date: tx.date || todayISO(),
+    recurring: false,
+    accountId,
+    detectedAt: Date.now()
+  };
+}
 
 function importDetectedPayment(tx) {
   if (!tx || typeof tx !== 'object') return false;
   const amount = parseFloat(tx.amount);
   if (!amount || amount <= 0) return false;
 
-  const autoId = String(tx.id || `${tx.date}_${amount}_${tx.merchant || ''}`);
-  if (processedAutoPayIds.has(autoId) || state.transactions.some(t => String(t.autoPayId) === autoId)) {
+  const payload = buildAutoPayTxPayload(tx);
+  const autoId = payload.autoPayId;
+
+  if (
+    processedAutoPayIds.has(autoId) ||
+    state.transactions.some(t => String(t.autoPayId) === autoId) ||
+    (state.pendingAutoPayDrafts || []).some(d => String(d.autoPayId) === autoId)
+  ) {
     return false;
   }
+
+  // Secondary JS-side cross-app dedup safeguard (120s window on amount + type + date)
+  const fpKey = `${Math.round(payload.amount * 100)}|${payload.type}|${payload.date}`;
+  const now = Date.now();
+  const prevTs = recentJsAutoPayFingerprints.get(fpKey);
+  if (prevTs && (now - prevTs) < JS_CROSS_APP_DEDUP_MS) {
+    return false;
+  }
+  recentJsAutoPayFingerprints.set(fpKey, now);
   processedAutoPayIds.add(autoId);
 
-  const txType = tx.type === 'income' ? 'income' : 'expense';
-  const source = (tx.source || 'Pagamento').trim();
-  const merchant = (tx.merchant || source).trim();
-  const category = txType === 'income'
-    ? (state.categories.income[0]?.name || 'Stipendio')
-    : (window.AIPlanner ? window.AIPlanner.autoCategorizeText(`${source} ${merchant}`, state.categories) : 'Altro');
-  const accountId = (txType === 'income' ? state.accountRouting.salary : state.accountRouting.expenses) || state.accounts[0]?.id;
+  if (state.autoPayDraftMode !== false) {
+    if (!Array.isArray(state.pendingAutoPayDrafts)) state.pendingAutoPayDrafts = [];
+    state.pendingAutoPayDrafts.unshift(payload);
+    if (state.pendingAutoPayDrafts.length > 50) {
+      state.pendingAutoPayDrafts = state.pendingAutoPayDrafts.slice(0, 50);
+    }
+    persistState();
+    renderAutoPayDraftsBanner();
+    showToast(`Bozza rilevata (${payload.source}): ${formatEUR(payload.amount)} · Conferma in Home`);
+    return true;
+  }
 
   state.transactions.unshift({
     id: Date.now() + Math.floor(Math.random() * 1000),
-    autoPayId: autoId,
-    type: txType,
-    amount: Math.round(amount * 100) / 100,
-    category,
-    note: `${source} • ${merchant}`,
-    date: tx.date || todayISO(),
+    autoPayId: payload.autoPayId,
+    type: payload.type,
+    amount: payload.amount,
+    category: payload.category,
+    note: payload.note,
+    date: payload.date,
     recurring: false,
-    accountId
+    accountId: payload.accountId
   });
 
   persistState();
   renderAll();
-  showToast(`${source}: ${txType === 'income' ? '+' : '-'}${formatEUR(amount)} (${merchant})`);
+  showToast(`${payload.source}: ${payload.type === 'income' ? '+' : '-'}${formatEUR(payload.amount)} (${payload.merchant})`);
   return true;
 }
+
+function renderAutoPayDraftsBanner() {
+  const banner = document.getElementById('autoPayDraftsBanner');
+  const listEl = document.getElementById('autoPayDraftsList');
+  const titleEl = document.getElementById('autoPayDraftsTitle');
+  const approveAllBtn = document.getElementById('btnApproveAllDrafts');
+  if (!banner || !listEl) return;
+
+  const drafts = Array.isArray(state.pendingAutoPayDrafts) ? state.pendingAutoPayDrafts : [];
+  if (drafts.length === 0) {
+    banner.classList.add('hidden');
+    listEl.innerHTML = '';
+    return;
+  }
+
+  banner.classList.remove('hidden');
+  if (titleEl) {
+    titleEl.innerText = drafts.length === 1
+      ? '1 pagamento rilevato da confermare'
+      : `${drafts.length} pagamenti rilevati da confermare`;
+  }
+  if (approveAllBtn) {
+    approveAllBtn.classList.toggle('hidden', drafts.length < 2);
+  }
+
+  listEl.innerHTML = drafts.slice(0, 5).map(d => {
+    const safeId = escapeAutoPayHtml(d.autoPayId);
+    const safeSource = escapeAutoPayHtml(d.source);
+    const safeMerchant = escapeAutoPayHtml(d.merchant);
+    const safeCat = escapeAutoPayHtml(d.category);
+    const sign = d.type === 'income' ? '+' : '-';
+    const amtColor = d.type === 'income' ? 'text-emerald-400' : 'text-white';
+    return `
+      <div class="p-3 rounded-2xl bg-[#161B24] border border-white/[0.07] space-y-2">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <span class="text-[12px] font-semibold text-white block truncate">${safeMerchant}</span>
+            <span class="text-[11px] text-[#9AA2B1] block truncate">${safeSource} · ${safeCat} · ${escapeAutoPayHtml(d.date)}</span>
+          </div>
+          <span class="text-[14px] font-bold num flex-shrink-0 ${amtColor}">${sign}${formatEUR(d.amount)}</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" onclick="approveAutoPayDraft('${safeId}')" class="h-8 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#04140C] font-semibold text-[11px] transition">Approva</button>
+          <button type="button" onclick="editAutoPayDraft('${safeId}')" class="h-8 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] text-white font-semibold text-[11px] transition">Modifica</button>
+          <button type="button" onclick="dismissAutoPayDraft('${safeId}')" class="h-8 rounded-xl bg-rose-500/12 hover:bg-rose-500/20 text-rose-300 font-semibold text-[11px] transition">Ignora</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+window.approveAutoPayDraft = function(autoPayId) {
+  const drafts = state.pendingAutoPayDrafts || [];
+  const idx = drafts.findIndex(d => String(d.autoPayId) === String(autoPayId));
+  if (idx === -1) return;
+  const d = drafts[idx];
+  state.pendingAutoPayDrafts.splice(idx, 1);
+  state.transactions.unshift({
+    id: Date.now() + Math.floor(Math.random() * 1000),
+    autoPayId: d.autoPayId,
+    type: d.type,
+    amount: d.amount,
+    category: d.category,
+    note: d.note,
+    date: d.date || todayISO(),
+    recurring: false,
+    accountId: d.accountId || state.accounts[0]?.id
+  });
+  persistState();
+  renderAll();
+  showToast(`Registrato: ${formatEUR(d.amount)} (${d.merchant})`);
+};
+
+window.approveAllAutoPayDrafts = function() {
+  const drafts = [...(state.pendingAutoPayDrafts || [])];
+  if (drafts.length === 0) return;
+  drafts.reverse().forEach((d, i) => {
+    state.transactions.unshift({
+      id: Date.now() + i,
+      autoPayId: d.autoPayId,
+      type: d.type,
+      amount: d.amount,
+      category: d.category,
+      note: d.note,
+      date: d.date || todayISO(),
+      recurring: false,
+      accountId: d.accountId || state.accounts[0]?.id
+    });
+  });
+  state.pendingAutoPayDrafts = [];
+  persistState();
+  renderAll();
+  showToast(`${drafts.length} pagamenti approvati e registrati`);
+};
+
+window.editAutoPayDraft = function(autoPayId) {
+  const d = (state.pendingAutoPayDrafts || []).find(item => String(item.autoPayId) === String(autoPayId));
+  if (!d) return;
+  openAddModal(false);
+  editingAutoPayDraftId = String(d.autoPayId);
+  document.getElementById('modalTitle').innerText = 'Conferma Pagamento Rilevato';
+  document.getElementById('modalSubmitBtn').innerText = 'Approva e Salva';
+  document.getElementById('modalAmount').value = d.amount;
+  document.getElementById('modalNote').value = d.note;
+  document.getElementById('modalDate').value = d.date || todayISO();
+  setModalType(d.type || 'expense', d.category, d.accountId);
+};
+
+window.dismissAutoPayDraft = function(autoPayId) {
+  state.pendingAutoPayDrafts = (state.pendingAutoPayDrafts || []).filter(d => String(d.autoPayId) !== String(autoPayId));
+  persistState();
+  renderAutoPayDraftsBanner();
+  showToast('Bozza ignorata');
+};
 
 async function syncAndroidAutoPayments() {
   if (!window.NativeBridge?.consumePendingAutoPayments) return;
@@ -3346,7 +3536,9 @@ async function syncAndroidAutoPayments() {
     if (importDetectedPayment(item)) addedCount++;
   });
   if (addedCount > 1) {
-    showToast(`${addedCount} pagamenti automatici registrati`);
+    showToast(state.autoPayDraftMode !== false
+      ? `${addedCount} bozze pagamento pronte da confermare`
+      : `${addedCount} pagamenti automatici registrati`);
   }
 }
 
@@ -3355,6 +3547,7 @@ window.refreshAndroidAutoPayStatus = async function() {
   const status = await window.NativeBridge.getAutoPayStatus();
   const badge = document.getElementById('androidAutoPayBadge');
   const enabledChk = document.getElementById('androidAutoPayEnabled');
+  const draftChk = document.getElementById('androidAutoPayDraftMode');
   const broadChk = document.getElementById('androidAutoPayBroad');
 
   if (badge) {
@@ -3370,7 +3563,8 @@ window.refreshAndroidAutoPayStatus = async function() {
     }
   }
   if (enabledChk) enabledChk.checked = status.enabled;
-  if (broadChk) broadChk.checked = status.broadMode;
+  if (draftChk) draftChk.checked = state.autoPayDraftMode !== false;
+  if (broadChk) broadChk.checked = Boolean(status.broadMode);
 };
 
 window.openAndroidAutoPaySettings = async function() {
@@ -3392,22 +3586,113 @@ window.openAndroidAppDetailsSettings = async function() {
 };
 
 window.saveAndroidAutoPayPrefs = async function() {
-  if (!window.NativeBridge?.setAutoPaySettings) return;
   const enabled = Boolean(document.getElementById('androidAutoPayEnabled')?.checked);
+  const draftMode = document.getElementById('androidAutoPayDraftMode')?.checked !== false;
   const broadMode = Boolean(document.getElementById('androidAutoPayBroad')?.checked);
-  await window.NativeBridge.setAutoPaySettings({ enabled, broadMode });
+  state.autoPayDraftMode = draftMode;
+  persistState();
+  if (window.NativeBridge?.setAutoPaySettings) {
+    await window.NativeBridge.setAutoPaySettings({ enabled, broadMode });
+  }
   await window.refreshAndroidAutoPayStatus();
-  showToast(enabled ? 'Rilevamento automatico attivo' : 'Rilevamento automatico in pausa');
+  showToast(enabled
+    ? (draftMode ? 'Rilevamento attivo (modalità Bozze)' : 'Rilevamento automatico diretto attivo')
+    : 'Rilevamento automatico in pausa');
 };
 
 window.simulateAndroidPayTest = async function(source, merchant, amount, type = 'expense') {
   if (!window.NativeBridge?.simulateAndroidAutoPayment) return;
   try {
-    await window.NativeBridge.simulateAndroidAutoPayment({ source, merchant, amount, type });
+    await window.NativeBridge.simulateAndroidAutoPayment({ source, merchant, amount, type, checkDedup: false });
     await syncAndroidAutoPayments();
+    if (document.getElementById('androidAutoPayLogDetails')?.open) {
+      await window.refreshAndroidAutoPayDebugLog();
+    }
   } catch (err) {
     showToast(err?.message || 'Errore simulazione');
   }
+};
+
+window.simulateCrossAppDedupTest = async function() {
+  if (!window.NativeBridge?.simulateAndroidAutoPayment) return;
+  try {
+    const testAmt = 14.90;
+    await window.NativeBridge.simulateAndroidAutoPayment({
+      source: 'Google Pay',
+      merchant: 'Bar Centrale',
+      amount: testAmt,
+      type: 'expense',
+      checkDedup: true
+    });
+    const second = await window.NativeBridge.simulateAndroidAutoPayment({
+      source: 'Revolut',
+      merchant: 'Bar Centrale',
+      amount: testAmt,
+      type: 'expense',
+      checkDedup: true
+    });
+    await syncAndroidAutoPayments();
+    if (document.getElementById('androidAutoPayLogDetails')?.open) {
+      await window.refreshAndroidAutoPayDebugLog();
+    }
+    showToast(second?.deduplicated
+      ? 'OK: seconda notifica Revolut bloccata come doppione cross-app!'
+      : 'Test eseguito: verifica il Log diagnostico locale.');
+  } catch (err) {
+    showToast(err?.message || 'Errore test anti-doppione');
+  }
+};
+
+const AUTOPAY_LOG_REASONS = {
+  ok: 'Rilevata',
+  simulated: 'Test simulato',
+  duplicate_same_app: 'Doppione stessa app',
+  duplicate_cross_app: 'Doppione Google Pay + Banca',
+  blocklist: 'Bloccata (OTP/promo/rifiutata)',
+  missing_keyword: 'Senza parola chiave',
+  no_valid_amount: 'Importo non valido'
+};
+
+window.refreshAndroidAutoPayDebugLog = async function() {
+  const listEl = document.getElementById('androidAutoPayLogList');
+  if (!listEl) return;
+  if (!window.NativeBridge?.getAutoPayDebugLog) {
+    listEl.innerHTML = '<p class="text-[#858E9E] text-[11px]">Log disponibile solo su APK Android.</p>';
+    return;
+  }
+  const entries = await window.NativeBridge.getAutoPayDebugLog();
+  if (!Array.isArray(entries) || entries.length === 0) {
+    listEl.innerHTML = '<p class="text-[#858E9E] text-[11px]">Nessuna notifica registrata finora.</p>';
+    return;
+  }
+  listEl.innerHTML = entries.map(e => {
+    const accepted = e.status === 'accepted';
+    const badgeClass = accepted
+      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+      : 'bg-white/[0.06] text-[#9AA2B1] border-white/[0.1]';
+    const reasonLabel = AUTOPAY_LOG_REASONS[e.reason] || e.reason || (accepted ? 'OK' : 'Scartata');
+    const amtText = e.amount > 0 ? ` · ${formatEUR(e.amount)}` : '';
+    return `
+      <div class="p-2 rounded-lg bg-[#090B0E] border border-white/[0.06] space-y-1">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-semibold text-white truncate">${escapeAutoPayHtml(e.source || e.pkg)}${amtText}</span>
+          <span class="px-1.5 py-0.5 rounded text-[9px] font-semibold border flex-shrink-0 ${badgeClass}">${escapeAutoPayHtml(reasonLabel)}</span>
+        </div>
+        <div class="text-[10px] text-[#858E9E] flex items-center justify-between gap-2">
+          <span class="truncate">${escapeAutoPayHtml(e.preview || e.merchant || '')}</span>
+          <span class="flex-shrink-0 num">${escapeAutoPayHtml(e.time || '')}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+};
+
+window.clearAndroidAutoPayDebugLog = async function() {
+  if (window.NativeBridge?.clearAutoPayDebugLog) {
+    await window.NativeBridge.clearAutoPayDebugLog();
+  }
+  await window.refreshAndroidAutoPayDebugLog();
+  showToast('Log diagnostico locale svuotato');
 };
 
 let androidAutoPayInitialized = false;
@@ -3421,6 +3706,7 @@ function initAndroidAutoPayments() {
     });
   }
 
+  renderAutoPayDraftsBanner();
   syncAndroidAutoPayments();
   window.refreshAndroidAutoPayStatus();
 

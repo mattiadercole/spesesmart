@@ -461,6 +461,20 @@
       </button>
     </div>
 
+    <!-- Auto-Payment Drafts Banner (hidden when empty) -->
+    <section id="autoPayDraftsBanner" class="hidden mb-4 p-4 rounded-[22px] bg-[#0F131A] border border-amber-400/30 shadow-lg space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-amber-400 flex-shrink-0"></span>
+          <span id="autoPayDraftsTitle" class="text-[13px] font-semibold text-white truncate">Pagamenti rilevati da confermare</span>
+        </div>
+        <button id="btnApproveAllDrafts" type="button" onclick="approveAllAutoPayDrafts()" class="hidden px-2.5 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold flex-shrink-0 transition">
+          Approva tutti
+        </button>
+      </div>
+      <div id="autoPayDraftsList" class="space-y-2"></div>
+    </section>
+
     <!-- ========================================================== -->
     <!-- TAB 1: HOME                                                -->
     <!-- ========================================================== -->
@@ -1784,12 +1798,22 @@
 
         <div class="space-y-2.5 pt-1">
           <label class="flex items-center justify-between gap-3 cursor-pointer">
-            <span class="text-xs text-[#DCE1EA]">Registra automaticamente i pagamenti rilevati</span>
+            <span class="text-xs text-[#DCE1EA]">Rileva automaticamente i pagamenti</span>
             <input id="androidAutoPayEnabled" type="checkbox" checked onchange="saveAndroidAutoPayPrefs()" class="ios-switch">
           </label>
           <label class="flex items-center justify-between gap-3 cursor-pointer">
-            <span class="text-xs text-[#DCE1EA]">Includi tutte le app bancarie / carte</span>
-            <input id="androidAutoPayBroad" type="checkbox" checked onchange="saveAndroidAutoPayPrefs()" class="ios-switch">
+            <div>
+              <span class="text-xs text-[#DCE1EA] block">Chiedi conferma prima di salvare (Bozze)</span>
+              <span class="text-[10px] text-[#858E9E]">Consigliato: approvi con 1 tap e filtri eventuali falsi positivi</span>
+            </div>
+            <input id="androidAutoPayDraftMode" type="checkbox" checked onchange="saveAndroidAutoPayPrefs()" class="ios-switch flex-shrink-0">
+          </label>
+          <label class="flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <span class="text-xs text-[#DCE1EA] block">Includi altre app bancarie (Broad mode)</span>
+              <span class="text-[10px] text-[#858E9E]">Disattivo di default: usa le ~30 app wallet/banche riconosciute</span>
+            </div>
+            <input id="androidAutoPayBroad" type="checkbox" onchange="saveAndroidAutoPayPrefs()" class="ios-switch flex-shrink-0">
           </label>
         </div>
 
@@ -1807,6 +1831,29 @@
           <button type="button" onclick="simulateAndroidPayTest('Samsung Pay', 'Eni Station', 45.00, 'expense')" class="h-9 rounded-xl bg-[#171A21] hover:bg-[#20242E] border border-white/[0.07] text-[11px] font-medium text-[#DCE1EA] transition">Test Samsung Pay</button>
           <button type="button" onclick="simulateAndroidPayTest('Revolut', 'Pizzeria Da Ciro', 19.50, 'expense')" class="h-9 rounded-xl bg-[#171A21] hover:bg-[#20242E] border border-white/[0.07] text-[11px] font-medium text-[#DCE1EA] transition">Test Revolut</button>
         </div>
+        <button type="button" onclick="simulateCrossAppDedupTest()" class="w-full h-9 rounded-xl bg-[#171A21] hover:bg-[#20242E] border border-emerald-500/25 text-[11px] font-medium text-emerald-300 transition">
+          Test anti-doppione (Google Pay + Banca entro 120s)
+        </button>
+
+        <!-- Local Diagnostic Mini-Log (100% on-device, never sent online) -->
+        <details id="androidAutoPayLogDetails" ontoggle="if(this.open) refreshAndroidAutoPayDebugLog()" class="rounded-xl bg-[#12151C] border border-white/[0.06]">
+          <summary class="px-3 py-2.5 text-[11px] font-semibold text-[#DCE1EA] cursor-pointer flex items-center justify-between list-none">
+            <span>Log diagnostico locale (ultime 15 notifiche)</span>
+            <span class="text-[10px] text-[#858E9E] font-normal">Solo sul dispositivo</span>
+          </summary>
+          <div class="px-3 pb-3 pt-1 border-t border-white/[0.06] space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] text-[#858E9E]">Verifica notifiche rilevate o scartate (mai inviato online).</span>
+              <div class="flex items-center gap-1.5 flex-shrink-0">
+                <button type="button" onclick="refreshAndroidAutoPayDebugLog()" class="px-2 py-1 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] text-[10px] text-white font-semibold">Aggiorna</button>
+                <button type="button" onclick="clearAndroidAutoPayDebugLog()" class="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-[10px] text-rose-300 font-semibold">Svuota</button>
+              </div>
+            </div>
+            <div id="androidAutoPayLogList" class="space-y-1.5 max-h-48 overflow-y-auto text-[11px]">
+              <p class="text-[#858E9E] text-[11px]">Nessuna notifica registrata.</p>
+            </div>
+          </div>
+        </details>
       </div>
 
       <!-- 2B. Apple Pay Shortcuts (iOS/Web only — excluded on Android) -->
